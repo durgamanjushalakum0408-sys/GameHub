@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Hub</title>
+<style>
+/* RESET */
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif;
+}
+body{
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+overflow-x:hidden;
+padding:20px 0;
+/* neon gaming background */
+background: radial-gradient(circle at top,#1a1a2e,#16213e,#0f3460);
+}
+/* floating particles */
+.particle{
+position:fixed;
+width:6px;
+height:6px;
+background:white;
+border-radius:50%;
+opacity:0.3;
+animation:floatUp linear infinite;
+pointer-events:none;
+}
+@keyframes floatUp{
+from{transform:translateY(100vh);}
+to{transform:translateY(-10vh);}
+}
+
+/* TOP BAR */
+.top-bar{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:14px 18px;
+z-index:50;
+}
+
+.top-right{
+display:flex;
+gap:10px;
+}
+
+.icon-btn{
+width:44px;
+height:44px;
+border-radius:50%;
+display:flex;
+justify-content:center;
+align-items:center;
+cursor:pointer;
+font-size:19px;
+background:rgba(255,255,255,.12);
+backdrop-filter:blur(10px);
+color:white;
+text-decoration:none;
+border:1px solid rgba(255,255,255,.15);
+transition:.25s;
+}
+
+.icon-btn:hover{
+transform:scale(1.08);
+}
+
+/* MAIN CARD */
+.container{
+width:420px;
+max-width:95%;
+padding:25px;
+margin-top:50px;
+background:rgba(255,255,255,0.08);
+backdrop-filter:blur(15px);
+border-radius:25px;
+box-shadow:0 10px 40px rgba(0,0,0,0.5);
+text-align:center;
+color:white;
+}
+/* TITLE */
+h1{
+font-size:22px;
+margin-bottom:5px;
+text-shadow:0 0 10px #00f2fe;
+}
+.sub{
+font-size:13px;
+opacity:0.7;
+margin-bottom:20px;
+}
+/* GRID */
+.grid{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+}
+/* GAME CARD */
+.game{
+padding:15px;
+border-radius:18px;
+cursor:pointer;
+background:rgba(255,255,255,0.1);
+border:1px solid rgba(255,255,255,0.2);
+transition:0.3s;
+text-decoration:none;
+color:white;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+position:relative;
+overflow:hidden;
+}
+/* glow hover */
+.game:hover{
+transform:scale(1.07) rotate(1deg);
+box-shadow:0 0 20px rgba(0,255,255,0.4);
+}
+/* shine effect */
+.game::before{
+content:"";
+position:absolute;
+top:0;
+left:-100%;
+width:100%;
+height:100%;
+background:rgba(255,255,255,0.15);
+transform:skewX(-20deg);
+}
+.game:hover::before{
+left:200%;
+transition:0.6s;
+}
+/* ICON */
+.icon{
+font-size:28px;
+margin-bottom:8px;
+}
+/* NAME */
+.name{
+font-size:12px;
+font-weight:bold;
+}
+
+/* PROGRESS BADGE */
+.progress-badge{
+margin-top:8px;
+font-size:10px;
+background:rgba(0,0,0,.3);
+padding:3px 10px;
+border-radius:20px;
+white-space:nowrap;
+}
+
+/* COLORS */
+.g1{border-color:#ff4d6d;}
+.g2{border-color:#4cc9f0;}
+.g3{border-color:#f9c74f;}
+.g4{border-color:#90be6d;}
+.g5{border-color:#f72585;}
+.g6{border-color:#7209b7;}
+.g7{border-color:#00f5d4;}
+.g8{border-color:#ff9f1c;}
+</style>
+</head>
+<body>
+<script>
+/* particles */
+for(let i=0;i<40;i++){
+let p=document.createElement("div");
+p.className="particle";
+p.style.left=Math.random()*100+"vw";
+p.style.animationDuration=(3+Math.random()*5)+"s";
+p.style.opacity=Math.random();
+document.body.appendChild(p);
+}
+</script>
+
+
+<div class="top-bar">
+  <div></div>
+  <div class="top-right">
+    <a href="Maintitle.html" class="icon-btn" title="Home">🏠</a>
+    <a href="leaderboard.html" class="icon-btn" title="Leaderboard">🏆</a>
+  </div>
+</div>
+
+<div class="container">
+<h1>🎮 GAME HUB</h1>
+<div class="sub">Learn by playing — Level up your brain 🚀</div>
+<div class="grid">
+
+<a class="game g1" href="Sudoko.html" data-key="sudoku">
+<div class="icon">🧩</div><div class="name">Sudoku</div>
+</a>
+
+<a class="game g2" href="Fix.html" data-key="fixSentence">
+<div class="icon">✍️</div><div class="name">Fix Sentence</div>
+</a>
+
+<a class="game g3" href="FillClo.html" data-key="fillBlanks">
+<div class="icon">🔍</div><div class="name">Fill Blank</div>
+</a>
+
+<a class="game g4" href="Door&key.html" data-key="Door&key">
+<div class="icon">🧠</div><div class="name">Door&Key</div>
+</a>
+
+<a class="game g5" href="chain.html" data-key="memoryBattle">
+<div class="icon">⚔️</div><div class="name">Memory Battle</div>
+</a>
+
+<a class="game g6" href="Math.html" data-key="mathGame">
+<div class="icon">🧮</div><div class="name">Math Game</div>
+</a>
+
+<a class="game g7" href="Edit.html" data-key="engEdition">
+<div class="icon">📘</div><div class="name">English</div>
+</a>
+
+<a class="game g8" href="Cross.html" data-key="crossword">
+<div class="icon">🔥</div><div class="name">Cross Word</div>
+</a>
+
+</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    window.location.href = "Login.html";
+    return;
+  }
+
+  try {
+    const snap = await getDoc(doc(db, "players", user.uid));
+    if (!snap.exists()) return;
+
+    const games = snap.data().games || {};
+
+    document.querySelectorAll("[data-badge]").forEach((el) => {
+      const key = el.getAttribute("data-badge");
+      const g = games[key] || { level: 0, score: 0 };
+      el.innerText = `Lvl ${g.level || 0} · ${g.score || 0} pts`;
+    });
+
+  } catch (err) {
+    console.error("Failed to load progress:", err);
+  }
+});
+</script>
+
+</body>
+</html>

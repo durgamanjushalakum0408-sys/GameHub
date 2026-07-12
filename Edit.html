@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>English Edition Pro</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif;
+}
+
+body{
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+overflow:hidden;
+
+background:linear-gradient(-45deg,#ffdde1,#ee9ca7,#a18cd1,#84fab0);
+background-size:400% 400%;
+animation:bg 10s ease infinite;
+}
+
+@keyframes bg{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+
+/* floating bubbles */
+.circle{
+position:absolute;
+border-radius:50%;
+background:rgba(255,255,255,0.2);
+animation:float 12s linear infinite;
+}
+
+.circle:nth-child(1){width:80px;height:80px;left:10%;}
+.circle:nth-child(2){width:120px;height:120px;left:80%;}
+.circle:nth-child(3){width:60px;height:60px;left:50%;}
+
+@keyframes float{
+from{transform:translateY(100vh);}
+to{transform:translateY(-120px);}
+}
+
+/* GAME BOX */
+.game{
+background:rgba(255,255,255,0.92);
+backdrop-filter:blur(10px);
+
+width:420px;
+max-width:95%;
+padding:25px;
+border-radius:25px;
+box-shadow:0 10px 30px rgba(0,0,0,.2);
+text-align:center;
+}
+
+h2{
+margin-bottom:10px;
+}
+
+#level{
+font-size:18px;
+color:#6a5acd;
+margin-bottom:10px;
+}
+
+#questionText{
+font-size:18px;
+}
+
+#question{
+font-size:40px;
+font-weight:bold;
+color:#ff4d6d;
+margin:20px 0;
+}
+
+/* OPTIONS */
+.opt{
+width:100%;
+padding:14px;
+margin:8px 0;
+border:none;
+border-radius:12px;
+font-size:18px;
+background:#f2f2f2;
+cursor:pointer;
+transition:0.3s;
+}
+
+.opt:hover{
+background:#d9ebff;
+transform:scale(1.03);
+}
+
+/* NEXT BUTTON */
+.nextBtn{
+width:100%;
+padding:14px;
+margin-top:15px;
+border:none;
+border-radius:12px;
+background:linear-gradient(135deg,#4facfe,#00f2fe);
+color:white;
+font-size:18px;
+cursor:pointer;
+}
+
+/* SCORE */
+.top{
+display:flex;
+justify-content:space-between;
+margin-bottom:15px;
+}
+
+.box{
+background:rgba(255,255,255,0.8);
+padding:8px 15px;
+border-radius:10px;
+font-weight:bold;
+}
+
+#result{
+margin-top:15px;
+font-size:18px;
+font-weight:bold;
+}
+
+#syncStatus{
+margin-top:8px;
+font-size:12px;
+color:#888;
+}
+
+/* HOME ICON */
+.top-left{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+}
+
+#loadingOverlay{
+    position:fixed;
+    inset:0;
+    background:rgba(255,255,255,0.95);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:18px;
+    font-weight:bold;
+    color:#ff4d6d;
+    z-index:999;
+}
+</style>
+
+</head>
+
+<body>
+
+<div id="loadingOverlay">Loading your progress...</div>
+
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+<div class="game">
+
+<div class="top">
+<div class="box" id="scoreBox">⭐ 0</div>
+<div class="box">🧠 Synonym</div>
+</div>
+
+<h2>Memory Battle</h2>
+
+<p id="level">Level 1</p>
+
+<p id="questionText">Find the Similar Word</p>
+
+<h1 id="question"></h1>
+
+<button class="opt"></button>
+<button class="opt"></button>
+<button class="opt"></button>
+<button class="opt"></button>
+
+<button class="nextBtn" onclick="next()">Next ➜</button>
+
+<p id="result"></p>
+<p id="syncStatus"></p>
+
+</div>
+
+<!-- ============ FIREBASE (v9 modular, via CDN) ============ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+    getAuth,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+    authDomain: "gameapp-456dd.firebaseapp.com",
+    projectId: "gameapp-456dd",
+    storageBucket: "gameapp-456dd.firebasestorage.app",
+    messagingSenderId: "475896813226",
+    appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const GAME_KEY = "engEdition"; // matches games.<key> in the players/{uid} doc
+
+let currentUser = null;
+let currentUsername = "Player";
+let playerRef = null;
+let gameReady = false;
+
+onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        window.location.href = "Login.html";
+        return;
+    }
+
+    currentUser = user;
+    playerRef = doc(db, "players", user.uid);
+
+    await loadProgress();
+    document.getElementById("loadingOverlay").style.display = "none";
+
+    gameReady = true;
+
+    window.startGameEngine();
+});
+
+async function loadProgress() {
+    try {
+        const snap = await getDoc(playerRef);
+        if (snap.exists()) {
+            const data = snap.data();
+            currentUsername = data.username || "Player";
+            const g = (data.games && data.games[GAME_KEY]) || { level: 0, score: 0 };
+            window.__savedLevel = g.level > 0 ? g.level : 1;
+            window.__savedScore = g.score || 0;
+        } else {
+            window.__savedLevel = 1;
+            window.__savedScore = 0;
+        }
+    } catch (err) {
+        console.error("Failed to load progress:", err);
+        window.__savedLevel = 1;
+        window.__savedScore = 0;
+    }
+}
+
+window.saveProgress = async function (level, score, completed) {
+    const statusEl = document.getElementById("syncStatus");
+    if (!currentUser || !gameReady) return;
+
+    try {
+        if (statusEl) statusEl.innerText = "Saving...";
+
+        await setDoc(playerRef, {
+            games: {
+                [GAME_KEY]: { level: level, score: score }
+            }
+        }, { merge: true });
+
+        await setDoc(
+            doc(db, "leaderboards", GAME_KEY, "scores", currentUser.uid),
+            {
+                username: currentUsername,
+                level: level,
+                score: score,
+                updatedAt: serverTimestamp()
+            },
+            { merge: true }
+        );
+
+        if (statusEl) statusEl.innerText = "Saved ✓";
+    } catch (err) {
+        console.error("Failed to save progress:", err);
+        if (statusEl) statusEl.innerText = "Save failed (offline?)";
+    }
+};
+</script>
+
+<!-- ============ GAME LOGIC ============ -->
+<script>
+
+let level = 1;
+let score = 0;
+let solved = false;
+
+let data = [
+
+{word:"Big",match:"Large",opposite:"Small"},
+{word:"Happy",match:"Joyful",opposite:"Sad"},
+{word:"Fast",match:"Quick",opposite:"Slow"},
+{word:"Smart",match:"Intelligent",opposite:"Dull"},
+{word:"Begin",match:"Start",opposite:"Finish"},
+{word:"Rich",match:"Wealthy",opposite:"Poor"},
+{word:"Clean",match:"Tidy",opposite:"Dirty"},
+{word:"Strong",match:"Powerful",opposite:"Weak"},
+{word:"Funny",match:"Humorous",opposite:"Serious"},
+{word:"Easy",match:"Simple",opposite:"Hard"},
+{word:"Hot",match:"Warm",opposite:"Cold"},
+{word:"Brave",match:"Courageous",opposite:"Cowardly"},
+{word:"Quiet",match:"Silent",opposite:"Loud"},
+{word:"Beautiful",match:"Pretty",opposite:"Ugly"},
+{word:"Old",match:"Ancient",opposite:"Young"},
+{word:"Tiny",match:"Small",opposite:"Huge"},
+{word:"Bright",match:"Shiny",opposite:"Dark"},
+{word:"Kind",match:"Caring",opposite:"Cruel"},
+{word:"Honest",match:"Truthful",opposite:"Dishonest"},
+{word:"End",match:"Finish",opposite:"Begin"}
+
+];
+
+function shuffle(arr){
+for(let i=arr.length-1;i>0;i--){
+let j=Math.floor(Math.random()* (i+1));
+[arr[i],arr[j]]=[arr[j],arr[i]];
+}
+return arr;
+}
+
+function load(){
+
+solved = false;
+
+let q = data[level-1];
+
+document.getElementById("question").innerText = q.word;
+document.getElementById("level").innerText = "Level " + level;
+
+let options = [q.match, q.opposite];
+
+while(options.length < 4){
+let rand = data[Math.floor(Math.random()*data.length)].match;
+if(!options.includes(rand)) options.push(rand);
+}
+
+shuffle(options);
+
+let btns = document.getElementsByClassName("opt");
+
+for(let i=0;i<4;i++){
+btns[i].innerText = options[i];
+btns[i].onclick = () => check(options[i]);
+}
+
+document.getElementById("result").innerText = "";
+}
+
+function check(choice){
+
+if(solved) return;
+
+let correct = data[level-1].match;
+
+solved = true;
+
+if(choice === correct){
+score++;
+document.getElementById("result").style.color = "green";
+document.getElementById("result").innerText = "✅ Correct!";
+document.getElementById("scoreBox").innerText = "⭐ " + score;
+}
+else{
+document.getElementById("result").style.color = "red";
+document.getElementById("result").innerText = "❌ Wrong!";
+}
+
+// save right after each answer, whether right or wrong, so score/level stay in sync
+if (window.saveProgress) window.saveProgress(level, score, false);
+}
+
+function next(){
+
+if(!solved){
+document.getElementById("result").style.color = "orange";
+document.getElementById("result").innerText = "Select an answer first!";
+return;
+}
+
+level++;
+
+if(level > data.length){
+document.querySelector(".game").innerHTML =
+"<h1>🏆 Finished!</h1><h2>Score: "+score+"/"+data.length+"</h2>";
+if (window.saveProgress) window.saveProgress(level - 1, score, true);
+return;
+}
+
+load();
+if (window.saveProgress) window.saveProgress(level, score, false);
+}
+
+/* ENTER KEY FIX */
+document.addEventListener("keydown", function(e){
+
+if(e.key === "Enter"){
+next();
+}
+
+});
+
+/* START — called once auth + saved progress are ready */
+window.startGameEngine = function(){
+level = Math.min(window.__savedLevel || 1, data.length);
+score = window.__savedScore || 0;
+
+document.getElementById("scoreBox").innerText = "⭐ " + score;
+load();
+};
+
+</script>
+
+</body>
+</html>

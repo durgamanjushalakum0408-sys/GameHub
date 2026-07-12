@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Login</title>
+
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Segoe UI", sans-serif;
+    }
+
+    body {
+        height: 100vh;
+        background: linear-gradient(135deg, #43cea2, #185a9d);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .login-box {
+        background: white;
+        padding: 40px;
+        border-radius: 15px;
+        width: 300px;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+
+    .login-box h2 {
+        margin-bottom: 20px;
+        color: #333;
+    }
+
+    input {
+        width: 100%;
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+    }
+
+    button{
+    width:100%;
+    padding:10px;
+    border:none;
+    background:#43cea2;
+    color:white;
+    font-size:16px;
+    border-radius:8px;
+    cursor:pointer;
+    margin-top:10px;
+    }
+
+    button:hover {
+        background: #2fae8f;
+    }
+
+    button:disabled {
+        background: #aaa;
+        cursor: not-allowed;
+    }
+
+    .error {
+        color: red;
+        font-size: 13px;
+        margin-top: 10px;
+        min-height: 16px;
+    }
+
+    .hint {
+        color: #888;
+        font-size: 11px;
+        margin-top: 4px;
+        text-align: left;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+    <h2>Create your Account</h2>
+
+    <input type="text" id="username" placeholder="Username">
+    <div class="hint">3-20 characters. Letters, numbers, underscore only.</div>
+
+    <input type="password" id="password" placeholder="Password">
+
+    <button id="loginBtn" onclick="login()">Login</button>
+    <button id="signupBtn" onclick="signup()">Create Account</button>
+
+    <div class="error" id="error"></div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Firebase Auth needs an email format internally.
+// We fake one from the username so the player never has to enter an email.
+const FAKE_EMAIL_DOMAIN = "@gameapp-players.com";
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
+
+function usernameToEmail(username) {
+    return username.toLowerCase() + FAKE_EMAIL_DOMAIN;
+}
+
+// Auto-login: if already signed in, skip login page entirely
+onAuthStateChanged(auth, (user) => {
+    if (user) {
+        window.location.href = "Maintitle.html";
+    }
+});
+
+function setLoading(isLoading) {
+    document.getElementById("loginBtn").disabled = isLoading;
+    document.getElementById("signupBtn").disabled = isLoading;
+}
+
+// Create Account
+window.signup = async function () {
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    const errorBox = document.getElementById("error");
+
+    errorBox.style.color = "red";
+    errorBox.innerText = "";
+
+    if (username === "" || password === "") {
+        errorBox.innerText = "Please fill all fields.";
+        return;
+    }
+
+    if (!USERNAME_PATTERN.test(username)) {
+        errorBox.innerText = "Username: 3-20 characters, letters/numbers/underscore only.";
+        return;
+    }
+
+    if (password.length < 6) {
+        errorBox.innerText = "Password must contain at least 6 characters.";
+        return;
+    }
+
+    const usernameKey = username.toLowerCase();
+    setLoading(true);
+
+    try {
+        // Check if username is already taken
+        const usernameDocRef = doc(db, "usernames", usernameKey);
+        const usernameSnap = await getDoc(usernameDocRef);
+
+        if (usernameSnap.exists()) {
+            errorBox.innerText = "This username is already taken. Try another.";
+            setLoading(false);
+            return;
+        }
+
+        const fakeEmail = usernameToEmail(username);
+
+        const userCredential =
+            await createUserWithEmailAndPassword(auth, fakeEmail, password);
+
+        const user = userCredential.user;
+
+        // Main player profile + per-game progress
+        await setDoc(doc(db, "players", user.uid), {
+
+            username: username,
+            uid: user.uid,
+
+            avatar: null,   // set later on profile page: "boy" or "girl"
+            streak: 0,
+
+            games: {
+                sudoku:        { level: 0, score: 0 },
+                crossword:     { level: 0, score: 0 },
+                fillBlanks:    { level: 0, score: 0 },
+                fixSentence:   { level: 0, score: 0 },
+                memoryGame:    { level: 0, score: 0 },
+                memoryBattle:  { level: 0, score: 0 },
+                mathGame:      { level: 0, score: 0 },
+                engEdition:    { level: 0, score: 0 }
+            },
+
+            createdAt: serverTimestamp()
+        });
+
+        // Reserve the username so no one else can take it
+        await setDoc(usernameDocRef, {
+            uid: user.uid
+        });
+
+        errorBox.style.color = "green";
+        errorBox.innerText = "✅ Account Created! Redirecting...";
+
+        setTimeout(() => {
+            window.location.href = "Maintitle.html";
+        }, 1000);
+
+    } catch (error) {
+        if (error.code === "auth/email-already-in-use") {
+            errorBox.innerText = "This username is already taken.";
+        } else if (error.code === "auth/invalid-email") {
+            errorBox.innerText = "Invalid username format.";
+        } else if (error.code === "auth/weak-password") {
+            errorBox.innerText = "Password is too weak.";
+        } else {
+            errorBox.innerText = error.message;
+        }
+        setLoading(false);
+    }
+};
+
+// Login
+window.login = async function () {
+    const username = document.getElementById("username").value.trim();
+    const password = document.getElementById("password").value;
+    const errorBox = document.getElementById("error");
+
+    errorBox.style.color = "red";
+    errorBox.innerText = "";
+
+    if (username === "" || password === "") {
+        errorBox.innerText = "Please enter username and password.";
+        return;
+    }
+
+    const fakeEmail = usernameToEmail(username);
+    setLoading(true);
+
+    try {
+        await signInWithEmailAndPassword(auth, fakeEmail, password);
+        window.location.href = "Maintitle.html";
+    } catch (error) {
+        if (
+            error.code === "auth/invalid-credential" ||
+            error.code === "auth/wrong-password" ||
+            error.code === "auth/user-not-found" ||
+            error.code === "auth/invalid-email"
+        ) {
+            errorBox.innerText = "Invalid username or password.";
+        } else {
+            errorBox.innerText = error.message;
+        }
+        setLoading(false);
+    }
+};
+</script>
+
+</body>
+</html>

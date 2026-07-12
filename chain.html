@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>G@6-Memory Chain</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family: Arial, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    background: linear-gradient(-45deg,#89f7fe,#66a6ff,#a18cd1,#84fab0);
+    background-size:400% 400%;
+    animation:bgMove 10s ease infinite;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    min-height:100vh;
+    overflow:hidden;
+}
+
+@keyframes bgMove{
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+
+/* FLOATING BUBBLES */
+.circle{
+    position:absolute;
+    border-radius:50%;
+    background:rgba(255,255,255,0.2);
+    animation:float 15s linear infinite;
+}
+
+.circle:nth-child(1){width:80px;height:80px;left:10%;}
+.circle:nth-child(2){width:120px;height:120px;left:80%;}
+.circle:nth-child(3){width:60px;height:60px;left:50%;}
+
+@keyframes float{
+    from{transform:translateY(100vh);}
+    to{transform:translateY(-120px);}
+}
+
+/* HOME ICON */
+.top-left{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+    z-index:10;
+}
+
+/* SCORE */
+#highScoreBox{
+    position:absolute;
+    top:15px;
+    right:15px;
+
+    background:rgba(255,255,255,0.9);
+    padding:8px 12px;
+    border-radius:12px;
+
+    font-weight:bold;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+    text-align:right;
+    line-height:1.5;
+}
+
+/* MAIN CARD */
+.container{
+    width:90%;
+    max-width:650px;
+    background:rgba(255,255,255,0.92);
+    backdrop-filter:blur(10px);
+
+    padding:20px;
+    border-radius:20px;
+
+    text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,0.2);
+    position:relative;
+}
+
+/* TITLE */
+h2{
+    margin-bottom:10px;
+}
+
+/* TURN */
+.turn{
+    font-weight:bold;
+    margin-bottom:10px;
+    display:inline-block;
+    transition:transform .25s;
+}
+
+.turn.bounce{
+    animation:turnBounce .4s;
+}
+
+@keyframes turnBounce{
+    0%,100%{transform:scale(1);}
+    50%{transform:scale(1.2);}
+}
+
+#loadingMsg{
+    color:#2575fc;
+    font-weight:bold;
+    margin-bottom:10px;
+}
+
+/* INPUT */
+input{
+    padding:12px;
+    width:70%;
+    border-radius:10px;
+    border:1px solid #ccc;
+    outline:none;
+}
+
+/* BUTTONS */
+button{
+    padding:10px 14px;
+    margin:5px;
+    border:none;
+    border-radius:10px;
+    background:linear-gradient(135deg,#6a11cb,#2575fc);
+    color:white;
+    cursor:pointer;
+    font-weight:bold;
+    transition:0.3s;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+button:disabled{
+    opacity:.5;
+    cursor:not-allowed;
+    transform:none !important;
+}
+
+/* WORD BOX */
+.words, .answer{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    margin:15px 0;
+}
+
+.box{
+    background:#0984e3;
+    color:white;
+    padding:10px 15px;
+    margin:5px;
+    border-radius:10px;
+    cursor:pointer;
+
+    opacity:0;
+    transform:scale(0.5);
+    transition:all 0.25s ease;
+}
+
+.box.show{
+    opacity:1;
+    transform:scale(1);
+}
+
+.locked{
+    background:#00b894;
+}
+
+.wrong-pick{
+    animation:shake .4s;
+    background:#d63031 !important;
+}
+
+@keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-8px);}
+    75%{transform:translateX(8px);}
+}
+
+.answer{
+    min-height:50px;
+    border:2px dashed #aaa;
+    padding:10px;
+    border-radius:10px;
+}
+
+/* RESULT */
+#result{
+    margin-top:10px;
+    font-weight:bold;
+}
+
+/* RESTART */
+#restartBtn{
+    display:none;
+    background:#d63031;
+}
+
+/* CONFETTI */
+.confetti-piece{
+    position:fixed;
+    top:-20px;
+    width:8px;
+    height:8px;
+    border-radius:2px;
+    pointer-events:none;
+    z-index:9999;
+    animation:fall linear forwards;
+}
+
+@keyframes fall{
+    0%{ transform:translateY(-10vh) rotate(0deg); opacity:1; }
+    100%{ transform:translateY(110vh) rotate(360deg); opacity:0; }
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="circle"></div>
+
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+
+<div id="highScoreBox">
+    🏆 Personal Best: <span id="highScore">0</span><br>
+    ⭐ Total Points: <span id="totalPointsBox">0</span>
+</div>
+
+<div class="container">
+
+    <h2>🧠 Memory Chain (Pro Mode)</h2>
+
+    <p id="loadingMsg">⏳ Loading your progress...</p>
+
+    <div class="turn" id="turn">👤 Your Turn</div>
+
+    <input type="text" id="userWord" placeholder="Enter new word" disabled>
+
+    <br>
+
+    <button onclick="submitWord()" id="addWordBtn" disabled>Add Word</button>
+
+    <h3>Pick in Order:</h3>
+    <div class="words" id="words"></div>
+
+    <h3>Sequence:</h3>
+    <div class="answer" id="answer"></div>
+
+    <h3 id="result"></h3>
+
+    <button id="restartBtn" onclick="restartGame()">🔁 Beat Your Score</button>
+
+</div>
+
+<!-- FIREBASE: auth guard + resume personal best + score sync -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  updateDoc,
+  setDoc,
+  increment,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let currentUsername = "Player";
+let gameReady = false;
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    window.location.href = "Login.html";
+    return;
+  }
+
+  try {
+    const playerRef = doc(db, "players", user.uid);
+    const snap = await getDoc(playerRef);
+
+    if (snap.exists()) {
+      const data = snap.data();
+      currentUsername = data.username || "Player";
+
+      const mb = (data.games && data.games.memoryBattle) || { level: 0, score: 0 };
+
+      window.savedBattleBest = mb.level || 0;
+      window.savedBattleScore = mb.score || 0;
+    } else {
+      window.savedBattleBest = 0;
+      window.savedBattleScore = 0;
+    }
+  } catch (err) {
+    console.error("Failed to load saved memory battle progress:", err);
+    window.savedBattleBest = 0;
+    window.savedBattleScore = 0;
+  }
+
+  currentUser = user;
+  gameReady = true;
+
+  window.dispatchEvent(new Event("battleReady"));
+});
+
+// levelValue = new personal best (only send when actually beaten), addScore = points to add
+window.syncMemoryBattleProgress = async function ({ levelValue, addScore }) {
+  if (!currentUser || !gameReady) return;
+
+  const playerRef = doc(db, "players", currentUser.uid);
+  const updates = {};
+
+  if (levelValue !== undefined) {
+    updates["games.memoryBattle.level"] = levelValue;
+  }
+  if (addScore) {
+    updates["games.memoryBattle.score"] = increment(addScore);
+  }
+
+  if (Object.keys(updates).length === 0) return;
+
+  try {
+    await updateDoc(playerRef, updates);
+
+    if (addScore) {
+      const snap = await getDoc(playerRef);
+      const mbData = snap.exists() ? ((snap.data().games && snap.data().games.memoryBattle) || {}) : {};
+      const total = mbData.score || 0;
+      const currentLevel = mbData.level || 0;
+
+      await setDoc(
+        doc(db, "leaderboards", "memoryBattle", "scores", currentUser.uid),
+        {
+          username: currentUsername,
+          score: total,
+          level: currentLevel,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+    }
+  } catch (err) {
+    console.error("Failed to sync memory battle progress:", err);
+  }
+};
+</script>
+
+<script>
+
+let sequence = [];
+let currentIndex = 0;
+let turn = "user";
+let score = 0;
+let highScore = 0;
+let totalPoints = 0;
+
+let wordPool = [
+"apple","car","tree","phone","book","river","chair","dog",
+"house","pen","table","sun","moon","bag","glass","shoe",
+"water","banana","sweet","boy","girl","hot","cool","tiger","peacock"
+];
+
+/* ---------------------------
+   RESUME FROM FIRESTORE
+--------------------------- */
+window.addEventListener("battleReady", function(){
+
+    highScore = window.savedBattleBest || 0;
+    totalPoints = window.savedBattleScore || 0;
+
+    document.getElementById("highScore").innerText = highScore;
+    document.getElementById("totalPointsBox").innerText = totalPoints;
+    document.getElementById("loadingMsg").style.display = "none";
+
+    document.getElementById("userWord").disabled = false;
+    document.getElementById("addWordBtn").disabled = false;
+
+    loadWords();
+});
+
+/* ---------------------------
+   SOUND (synthesized, no audio files)
+--------------------------- */
+function playTone(correct){
+    try{
+        let ctx = new (window.AudioContext || window.webkitAudioContext)();
+        let osc = ctx.createOscillator();
+        let gain = ctx.createGain();
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.type = "sine";
+        osc.frequency.value = correct ? 880 : 180;
+
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+    }catch(e){}
+}
+
+/* ---------------------------
+   CONFETTI
+--------------------------- */
+function showCelebration(){
+    let colors = ["#0984e3","#00b894","#ffb703","#a18cd1","#66a6ff"];
+
+    for(let i=0;i<28;i++){
+        let piece = document.createElement("div");
+        piece.className = "confetti-piece";
+
+        piece.style.left = Math.random()*100 + "vw";
+        piece.style.background = colors[Math.floor(Math.random()*colors.length)];
+        piece.style.animationDuration = (1.2 + Math.random()*1.2) + "s";
+
+        document.body.appendChild(piece);
+        setTimeout(()=> piece.remove(), 2600);
+    }
+}
+
+function loadWords(){
+    let wordsDiv = document.getElementById("words");
+    wordsDiv.innerHTML = "";
+
+    let shuffled = [...sequence].sort(() => Math.random() - 0.5);
+
+    shuffled.forEach((word, i) => {
+        if(!isLocked(word)){
+            let div = document.createElement("div");
+            div.className = "box";
+            div.innerText = word;
+            div.onclick = () => selectWord(word, div);
+            wordsDiv.appendChild(div);
+
+            setTimeout(()=> div.classList.add("show"), i*90);
+        }
+    });
+}
+
+function isLocked(word){
+    let locked = document.querySelectorAll(".locked");
+    for(let el of locked){
+        if(el.innerText === word) return true;
+    }
+    return false;
+}
+
+function selectWord(word, element){
+
+    let correctWord = sequence[currentIndex];
+
+    if(word === correctWord){
+
+        element.remove();
+
+        let div = document.createElement("div");
+        div.className = "box show locked";
+        div.innerText = word;
+        document.getElementById("answer").appendChild(div);
+
+        currentIndex++;
+
+        // Points scale with how deep into the chain you've correctly recalled
+        let pointsEarned = 5 * currentIndex;
+        totalPoints += pointsEarned;
+
+        playTone(true);
+
+        if(currentIndex === sequence.length){
+            score = sequence.length;
+
+            let bonus = 20 * sequence.length;
+            totalPoints += pointsEarned === 0 ? bonus : bonus;
+            pointsEarned += bonus;
+
+            document.getElementById("result").innerText =
+            "✅ Perfect! +" + bonus + " bonus pts";
+
+            showCelebration();
+        }
+
+        document.getElementById("totalPointsBox").innerText = totalPoints;
+
+        if(window.syncMemoryBattleProgress){
+            window.syncMemoryBattleProgress({ addScore: pointsEarned });
+        }
+
+    } else {
+        element.classList.add("wrong-pick");
+        playTone(false);
+
+        setTimeout(()=> gameOver(word, correctWord), 350);
+    }
+}
+
+function submitWord(){
+
+    if(currentIndex !== sequence.length && sequence.length !== 0){
+        alert("⚠️ Finish arranging first!");
+        return;
+    }
+
+    let word = document.getElementById("userWord").value.trim().toLowerCase();
+
+    if(word === "" || sequence.includes(word)){
+        alert("⚠️ Enter unique word!");
+        return;
+    }
+
+    sequence.push(word);
+    document.getElementById("userWord").value = "";
+
+    nextTurn();
+}
+
+function nextTurn(){
+    currentIndex = 0;
+    document.getElementById("answer").innerHTML = "";
+    document.getElementById("result").innerText = "";
+
+    let turnEl = document.getElementById("turn");
+    turnEl.classList.add("bounce");
+    setTimeout(()=> turnEl.classList.remove("bounce"), 400);
+
+    if(turn === "user"){
+        turn = "computer";
+        turnEl.innerText = "🤖 Computer Turn";
+        setTimeout(computerTurn, 700);
+    } else {
+        turn = "user";
+        turnEl.innerText = "👤 Your Turn";
+        loadWords();
+    }
+}
+
+function computerTurn(){
+    let available = wordPool.filter(w => !sequence.includes(w));
+
+    if(available.length === 0) available = wordPool;
+
+    let word = available[Math.floor(Math.random()*available.length)];
+    sequence.push(word);
+
+    nextTurn();
+}
+
+function gameOver(clicked, expected){
+
+    let beatBest = false;
+
+    if(score > highScore){
+        highScore = score;
+        document.getElementById("highScore").innerText = highScore;
+        beatBest = true;
+
+        if(window.syncMemoryBattleProgress){
+            window.syncMemoryBattleProgress({ levelValue: highScore });
+        }
+
+        showCelebration();
+    }
+
+    document.getElementById("result").innerHTML =
+        "💀 Game Over!<br>" +
+        "❌ You clicked: <b>" + clicked + "</b><br>" +
+        "✅ Correct word: <b>" + expected + "</b><br><br>" +
+        "🎯 Chain Length: <b>" + score + "</b>" +
+        (beatBest ? "<br>🏆 New Personal Best!" : "");
+
+    document.getElementById("restartBtn").style.display = "inline-block";
+    document.getElementById("addWordBtn").disabled = true;
+    document.getElementById("userWord").disabled = true;
+
+    sequence = [];
+    currentIndex = 0;
+}
+
+function restartGame(){
+    sequence = [];
+    currentIndex = 0;
+    score = 0;
+
+    document.getElementById("words").innerHTML = "";
+    document.getElementById("answer").innerHTML = "";
+    document.getElementById("result").innerText = "";
+    document.getElementById("restartBtn").style.display = "none";
+    document.getElementById("turn").innerText = "👤 Your Turn";
+
+    document.getElementById("addWordBtn").disabled = false;
+    document.getElementById("userWord").disabled = false;
+}
+
+/* ENTER KEY: submit the typed word without needing to click "Add Word" */
+document.getElementById("userWord").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){
+        e.preventDefault();
+        if(document.getElementById("userWord").disabled) return;
+        submitWord();
+    }
+});
+</script>
+
+</body>
+</html>

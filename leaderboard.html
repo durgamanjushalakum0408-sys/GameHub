@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Leaderboard</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif;
+}
+
+body{
+background:linear-gradient(-45deg,#0f172a,#1e293b,#312e81,#0f766e,#1d4ed8);
+background-size:500% 500%;
+animation:bgMove 15s ease infinite;
+min-height:100vh;
+display:flex;
+justify-content:center;
+padding:30px 15px;
+overflow-x:hidden;
+}
+
+@keyframes bgMove{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+
+.particle{
+position:fixed;
+border-radius:50%;
+background:rgba(255,255,255,.25);
+animation:float linear infinite;
+pointer-events:none;
+}
+
+@keyframes float{
+from{ transform:translateY(110vh); }
+to{ transform:translateY(-10vh); }
+}
+
+.card{
+width:560px;
+max-width:100%;
+background:rgba(255,255,255,.12);
+backdrop-filter:blur(20px);
+border-radius:30px;
+padding:28px;
+border:1px solid rgba(255,255,255,.2);
+box-shadow:0 20px 40px rgba(0,0,0,.3);
+height:fit-content;
+}
+
+.back{
+text-decoration:none;
+font-size:16px;
+color:white;
+display:inline-block;
+margin-bottom:12px;
+}
+
+.title{
+text-align:center;
+color:white;
+font-size:30px;
+font-weight:bold;
+margin-bottom:6px;
+}
+
+.subtitle{
+text-align:center;
+color:#dbeafe;
+font-size:13px;
+margin-bottom:20px;
+}
+
+.tabs{
+display:flex;
+flex-wrap:wrap;
+gap:8px;
+justify-content:center;
+margin-bottom:20px;
+}
+
+.tab{
+padding:8px 14px;
+border-radius:20px;
+background:rgba(255,255,255,.12);
+color:#dbeafe;
+font-size:13px;
+font-weight:bold;
+cursor:pointer;
+border:1px solid rgba(255,255,255,.2);
+transition:.2s;
+white-space:nowrap;
+}
+
+.tab:hover{
+background:rgba(255,255,255,.2);
+}
+
+.tab.active{
+background:linear-gradient(135deg,#00e5ff,#4f46e5);
+color:white;
+border-color:transparent;
+}
+
+.list{
+display:flex;
+flex-direction:column;
+gap:8px;
+min-height:120px;
+}
+
+.row{
+display:flex;
+align-items:center;
+gap:12px;
+background:rgba(255,255,255,.15);
+padding:12px 16px;
+border-radius:16px;
+color:white;
+}
+
+.row.me{
+background:rgba(0,229,255,.25);
+border:1px solid rgba(0,229,255,.6);
+}
+
+.rank{
+width:28px;
+text-align:center;
+font-weight:bold;
+font-size:15px;
+color:#67e8f9;
+flex-shrink:0;
+}
+
+.row:nth-child(1) .rank{ color:#fbbf24; font-size:20px; }
+.row:nth-child(2) .rank{ color:#e5e7eb; font-size:18px; }
+.row:nth-child(3) .rank{ color:#f59e0b; font-size:17px; }
+
+.player{
+flex:1;
+min-width:0;
+}
+
+.uname{
+font-weight:bold;
+font-size:15px;
+white-space:nowrap;
+overflow:hidden;
+text-overflow:ellipsis;
+}
+
+.pid{
+font-size:10px;
+color:#cbd5e1;
+opacity:.7;
+}
+
+.stats{
+text-align:right;
+flex-shrink:0;
+}
+
+.pts{
+font-weight:bold;
+color:#67e8f9;
+font-size:15px;
+}
+
+.lvl{
+font-size:11px;
+color:#dbeafe;
+}
+
+.empty, .loading{
+text-align:center;
+color:#dbeafe;
+padding:30px 0;
+font-size:14px;
+}
+
+.footer{
+text-align:center;
+margin-top:20px;
+color:#d1d5db;
+font-size:12px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <a href="Maintitle.html" class="back">⬅ Back</a>
+  <div class="title">🏆 Leaderboard</div>
+  <div class="subtitle">See how you stack up against every other player</div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="list" id="list">
+    <div class="loading">Loading scores...</div>
+  </div>
+
+  <div class="footer">Scores update automatically as players complete levels.</div>
+</div>
+
+<script>
+for(let i=0;i<30;i++){
+  let p=document.createElement("div");
+  p.className="particle";
+  let size=Math.random()*7+3;
+  p.style.width=size+"px";
+  p.style.height=size+"px";
+  p.style.left=Math.random()*100+"vw";
+  p.style.animationDuration=(5+Math.random()*8)+"s";
+  document.body.appendChild(p);
+}
+</script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  query,
+  orderBy,
+  limit,
+  getDocs
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// key -> label, in the same order as the game hub
+const GAMES = [
+  { key: "sudoku",       label: "🔢 Sudoku" },
+  { key: "fixSentence",  label: "🛠️ Fix Sentence" },
+  { key: "fillBlanks",   label: "✏️ Fill Blank" },
+  { key: "doorKey",      label: "🔑 Door & Key" },
+  { key: "memoryBattle", label: "⚔️ Memory Battle" },
+  { key: "mathGame",     label: "🧮 Math Game" },
+  { key: "engEdition",   label: "📘 English" },
+  { key: "crossword",    label: "🔥 Cross Word" }
+];
+
+let currentUser = null;
+let activeGame = GAMES[0].key;
+const cache = {}; // gameKey -> array of rows, so we don't re-fetch every tab click
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    window.location.href = "Login.html";
+    return;
+  }
+  currentUser = user;
+  buildTabs();
+  loadGame(activeGame);
+});
+
+function buildTabs() {
+  const tabsEl = document.getElementById("tabs");
+  tabsEl.innerHTML = GAMES.map(g =>
+    `<div class="tab ${g.key === activeGame ? 'active' : ''}" data-key="${g.key}">${g.label}</div>`
+  ).join("");
+
+  tabsEl.querySelectorAll(".tab").forEach(el => {
+    el.onclick = () => {
+      activeGame = el.getAttribute("data-key");
+      tabsEl.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      el.classList.add("active");
+      loadGame(activeGame);
+    };
+  });
+}
+
+async function loadGame(gameKey) {
+  const listEl = document.getElementById("list");
+  listEl.innerHTML = `<div class="loading">Loading scores...</div>`;
+
+  try {
+    let rows = cache[gameKey];
+
+    if (!rows) {
+      const scoresRef = collection(db, "leaderboards", gameKey, "scores");
+      const q = query(scoresRef, orderBy("score", "desc"), limit(50));
+      const snap = await getDocs(q);
+
+      rows = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data();
+        rows.push({
+          uid: docSnap.id,
+          username: d.username || "Player",
+          score: d.score || 0,
+          level: d.level || 0
+        });
+      });
+
+      cache[gameKey] = rows;
+    }
+
+    renderList(rows);
+  } catch (err) {
+    console.error("Failed to load leaderboard:", err);
+    listEl.innerHTML = `<div class="empty">Couldn't load scores. Try again later.</div>`;
+  }
+}
+
+function renderList(rows) {
+  const listEl = document.getElementById("list");
+
+  if (!rows.length) {
+    listEl.innerHTML = `<div class="empty">No scores yet — be the first to play!</div>`;
+    return;
+  }
+
+  const medals = ["🥇", "🥈", "🥉"];
+
+  listEl.innerHTML = rows.map((r, i) => {
+    const isMe = currentUser && r.uid === currentUser.uid;
+    return `
+      <div class="row ${isMe ? 'me' : ''}">
+        <div class="rank">${medals[i] || (i + 1)}</div>
+        <div class="player">
+          <div class="uname">${escapeHtml(r.username)}${isMe ? " (you)" : ""}</div>
+          <div class="pid">ID: ${r.uid}</div>
+        </div>
+        <div class="stats">
+          <div class="pts">${r.score} pts</div>
+          <div class="lvl">Lvl ${r.level}</div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.innerText = str;
+  return div.innerHTML;
+}
+</script>
+
+</body>
+</html>

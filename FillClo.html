@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>English Learning Game</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial, sans-serif;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:hidden;
+
+    background:linear-gradient(-45deg,#ff9a9e,#fad0c4,#a18cd1,#84fab0,#8fd3f4);
+    background-size:400% 400%;
+    animation:bgMove 10s ease infinite;
+}
+
+@keyframes bgMove{
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+
+/* floating circles */
+.circle{
+    position:absolute;
+    border-radius:50%;
+    background:rgba(255,255,255,0.2);
+    animation:float 15s linear infinite;
+}
+
+.circle:nth-child(1){width:80px;height:80px;left:10%;}
+.circle:nth-child(2){width:120px;height:120px;left:80%;}
+.circle:nth-child(3){width:60px;height:60px;left:50%;}
+
+@keyframes float{
+    from{transform:translateY(100vh);}
+    to{transform:translateY(-120px);}
+}
+
+/* TOP UI */
+.top-left{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+}
+
+.top-right{
+    position:absolute;
+    top:15px;
+    right:15px;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    align-items:flex-end;
+}
+
+/* SCORE BOX */
+#scoreBox{
+    background:rgba(255,255,255,0.9);
+    padding:8px 12px;
+    border-radius:12px;
+    font-size:13px;
+    font-weight:bold;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+/* HINT BUTTON */
+.top-right button{
+    background:linear-gradient(135deg,#ff9800,#ff5722);
+    border:none;
+    padding:8px 12px;
+    border-radius:10px;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.top-right button:hover{
+    transform:scale(1.05);
+}
+
+.top-right button:disabled,
+button:disabled{
+    opacity:.5;
+    cursor:not-allowed;
+    transform:none !important;
+}
+
+/* MAIN CARD */
+.container{
+    width:420px;
+    max-width:95%;
+    padding:25px;
+    border-radius:25px;
+
+    background:rgba(255,255,255,0.92);
+    backdrop-filter:blur(10px);
+
+    box-shadow:0 10px 30px rgba(0,0,0,0.2);
+    text-align:center;
+}
+
+/* MODE SELECT */
+.mode-select{
+    padding:8px;
+    border-radius:10px;
+    border:none;
+    margin-bottom:10px;
+}
+
+/* TEXT */
+h2{
+    margin-bottom:10px;
+    color:#333;
+}
+
+.level{
+    font-weight:bold;
+    color:#555;
+    margin-bottom:10px;
+}
+
+#sentence{
+    font-size:18px;
+    margin-bottom:10px;
+}
+
+/* INPUT */
+input{
+    padding:12px;
+    width:85%;
+    border-radius:12px;
+    border:1px solid #ccc;
+    outline:none;
+}
+
+/* BUTTONS */
+button{
+    padding:12px 15px;
+    margin:10px 5px;
+    border:none;
+    border-radius:12px;
+    font-weight:bold;
+    cursor:pointer;
+    color:white;
+    background:linear-gradient(135deg,#6a11cb,#2575fc);
+    transition:0.3s;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+/* RESULT */
+#result{
+    margin-top:10px;
+    font-weight:bold;
+}
+
+#hintText{
+    margin-top:8px;
+    color:#0066ff;
+    font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<!-- floating background -->
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="circle"></div>
+
+<!-- TOP LEFT -->
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+
+<!-- TOP RIGHT -->
+<div class="top-right">
+    <div id="scoreBox">
+        ⭐ Easy: 0 |<br>
+        Medium: 0 |<br>
+        Hard: 0
+    </div>
+    <button onclick="showHint()" id="hintBtn" disabled>💡 Hint</button>
+</div>
+
+<!-- GAME CARD -->
+<div class="container">
+
+    <select class="mode-select" id="modeSelect" onchange="changeMode(this.value)" disabled>
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+    </select>
+
+    <h2>English Game 🧠</h2>
+
+    <p class="level" id="level"></p>
+    <p id="sentence">⏳ Loading your progress...</p>
+
+    <input type="text" id="answer" placeholder="Type missing word" disabled>
+
+    <br>
+
+    <button onclick="checkAnswer()" id="submitBtn" disabled>Submit</button>
+    <button onclick="nextQuestion()" id="nextBtn" disabled>Next</button>
+
+    <p id="hintText"></p>
+    <p id="result"></p>
+
+</div>
+
+<!-- FIREBASE: auth guard + resume progress + score sync -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  updateDoc,
+  setDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let currentUsername = "Player";
+let gameReady = false; // blocks writes until saved data is confirmed loaded
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    window.location.href = "Login.html";
+    return;
+  }
+
+  try {
+    const playerRef = doc(db, "players", user.uid);
+    const snap = await getDoc(playerRef);
+
+    if (snap.exists()) {
+      const data = snap.data();
+      currentUsername = data.username || "Player";
+
+      const fb = (data.games && data.games.fillBlanks) || {};
+      const stages = fb.stages || {};
+
+      window.savedProgress = {
+        easy: (stages.easy && stages.easy.level) || 0,
+        medium: (stages.medium && stages.medium.level) || 0,
+        hard: (stages.hard && stages.hard.level) || 0
+      };
+
+      window.savedScores = {
+        easy: (stages.easy && stages.easy.score) || 0,
+        medium: (stages.medium && stages.medium.score) || 0,
+        hard: (stages.hard && stages.hard.score) || 0
+      };
+
+      window.savedStage = fb.currentStage || "easy";
+    } else {
+      window.savedProgress = { easy: 0, medium: 0, hard: 0 };
+      window.savedScores = { easy: 0, medium: 0, hard: 0 };
+      window.savedStage = "easy";
+    }
+  } catch (err) {
+    console.error("Failed to load saved fillBlanks progress:", err);
+    window.savedProgress = { easy: 0, medium: 0, hard: 0 };
+    window.savedScores = { easy: 0, medium: 0, hard: 0 };
+    window.savedStage = "easy";
+  }
+
+  currentUser = user;
+  gameReady = true;
+
+  window.dispatchEvent(new Event("fillBlanksReady"));
+});
+
+// Called after every answered question and every stage switch.
+window.syncFillBlanksProgress = async function ({ stage, stageLevel, stageScore, totalLevel, totalScore }) {
+  if (!currentUser || !gameReady) return;
+
+  const playerRef = doc(db, "players", currentUser.uid);
+
+  const updates = {
+    [`games.fillBlanks.stages.${stage}.level`]: stageLevel,
+    [`games.fillBlanks.stages.${stage}.score`]: stageScore,
+    "games.fillBlanks.level": totalLevel,
+    "games.fillBlanks.score": totalScore,
+    "games.fillBlanks.currentStage": stage
+  };
+
+  try {
+    await updateDoc(playerRef, updates);
+
+    await setDoc(
+      doc(db, "leaderboards", "fillBlanks", "scores", currentUser.uid),
+      {
+        username: currentUsername,
+        score: totalScore,
+        level: totalLevel,
+        updatedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.error("Failed to sync fillBlanks progress:", err);
+  }
+};
+</script>
+
+<script>
+
+/* ===== YOUR ORIGINAL QUESTION DATA (UNCHANGED) ===== */
+
+let easy = [
+{q:"I ___ a little tired today.", a:"feel"},
+{q:"Can you ___ me for a minute?", a:"help"},
+{q:"I ___ this song a lot.", a:"like"},
+{q:"Let’s ___ something fun.", a:"do"},
+{q:"I ___ to go home now.", a:"want"},
+{q:"Please ___ the door.", a:"close"},
+{q:"I ___ my phone at home.", a:"left"},
+{q:"We ___ lunch together.", a:"had"},
+{q:"I ___ my keys yesterday.", a:"lost"},
+{q:"She ___ very happy.", a:"looks"},
+{q:"They ___ in a big house.", a:"live"},
+{q:"I ___ coffee every morning.", a:"drink"},
+{q:"He ___ football on Sundays.", a:"plays"},
+{q:"We ___ TV at night.", a:"watch"},
+{q:"She ___ books daily.", a:"reads"},
+{q:"I ___ early today.", a:"woke"},
+{q:"He ___ fast.", a:"runs"},
+{q:"I ___ my bag.", a:"carry"},
+{q:"We ___ school together.", a:"go"},
+{q:"She ___ her homework.", a:"does"}
+];
+
+let medium = [
+{q:"I was ___ for you earlier.", a:"waiting"},
+{q:"She didn’t ___ my message.", a:"see"},
+{q:"I can’t ___ what you’re saying.", a:"hear"},
+{q:"We should ___ this later.", a:"discuss"},
+{q:"I’m trying to ___ better English.", a:"learn"},
+{q:"He always ___ the truth.", a:"speaks"},
+{q:"I forgot to ___ my homework.", a:"finish"},
+{q:"They are ___ a movie now.", a:"watching"},
+{q:"She is ___ very hard.", a:"trying"},
+{q:"I was ___ when you called.", a:"busy"},
+{q:"We are ___ a trip.", a:"planning"},
+{q:"He is ___ his work.", a:"doing"},
+{q:"I am ___ to speak in english.", a:"learning"},
+{q:"She was ___ at me.", a:"looking"},
+{q:"They were ___ loudly.", a:"talking"},
+{q:"He is ___ faster now.", a:"running"},
+{q:"I am ___ a new skill.", a:"learning"},
+{q:"We are ___ dinner.", a:"having"},
+{q:"She is ___ the truth.", a:"telling"},
+{q:"He was ___ the answer.", a:"thinking"}
+];
+
+let hard = [
+{q:"I didn’t ___ that coming at all.", a:"expect"},
+{q:"She has been ___ really hard lately.", a:"working"},
+{q:"I need to ___ this problem quickly.", a:"solve"},
+{q:"He was completely ___ by the result.", a:"surprised"},
+{q:"I’ll ___ you once I reach home.", a:"call"},
+{q:"This situation is getting more ___.", a:"complicated"},
+{q:"She managed to ___ everything on time.", a:"finish"},
+{q:"I was ___ about what to say.", a:"confused"},
+{q:"He didn’t ___ any mistakes.", a:"make"},
+{q:"I’m trying to ___ my confidence.", a:"improve"},
+{q:"She gave a very clear ___.", a:"explanation"},
+{q:"I didn’t ___ his point at first.", a:"understand"},
+{q:"We need to ___ a decision soon.", a:"make"},
+{q:"He is very ___ about his goals.", a:"serious"},
+{q:"I couldn’t ___ my excitement.", a:"control"},
+{q:"She always ___ her promises.", a:"keeps"},
+{q:"I had to ___ the situation carefully.", a:"handle"},
+{q:"He quickly ___ the answer.", a:"realized"},
+{q:"I want to ___ something new.", a:"try"},
+{q:"She ___ a lot of effort into this.", a:"put"}
+];
+
+/* Points awarded per correct answer, scaled by difficulty */
+const POINTS = { easy: 5, medium: 10, hard: 15 };
+
+let progress = {easy:0, medium:0, hard:0};
+let scores = {easy:0, medium:0, hard:0};
+let answered = false;
+
+let stage = "easy";
+let level = 0;
+let hintUsed = false;
+
+function getSet(){
+    return stage==="easy"?easy:stage==="medium"?medium:hard;
+}
+
+/* ---------------------------
+   RESUME FROM FIRESTORE
+--------------------------- */
+window.addEventListener("fillBlanksReady", function(){
+
+    progress = window.savedProgress || {easy:0, medium:0, hard:0};
+    scores = window.savedScores || {easy:0, medium:0, hard:0};
+    stage = window.savedStage || "easy";
+    level = progress[stage];
+
+    document.getElementById("modeSelect").value = stage;
+
+    // Enable interactive elements now that real data is loaded
+    document.getElementById("modeSelect").disabled = false;
+    document.getElementById("answer").disabled = false;
+    document.getElementById("submitBtn").disabled = false;
+    document.getElementById("nextBtn").disabled = false;
+    document.getElementById("hintBtn").disabled = false;
+
+    updateScore();
+    loadQuestion();
+});
+
+function changeMode(mode){
+    stage = mode;
+    level = progress[stage];
+    loadQuestion();
+
+    syncProgress();
+}
+
+function loadQuestion(){
+
+    let set = getSet();
+    answered = false;
+
+    if(level >= set.length){
+        document.getElementById("sentence").innerHTML =
+        "🏆 " + stage.toUpperCase() +
+        " COMPLETED!<br><br>⭐ Score: " + scores[stage] + " pts (" + level + "/20 correct)";
+
+        document.getElementById("level").innerText = "";
+        return;
+    }
+
+    document.getElementById("sentence").innerText = set[level].q;
+    document.getElementById("level").innerText =
+        stage.toUpperCase()+" - Level "+(level+1)+"/20";
+
+    document.getElementById("answer").value = "";
+    document.getElementById("result").innerText = "";
+    document.getElementById("hintText").innerText = "";
+    hintUsed = false;
+}
+
+function checkAnswer(){
+    let set = getSet();
+    let user = document.getElementById("answer").value.toLowerCase();
+
+    if(user === set[level].a){
+        answered = true;
+        document.getElementById("result").innerText = "✅ Correct!";
+        document.getElementById("result").style.color = "green";
+    } else {
+        document.getElementById("result").innerText = "❌ Try again!";
+        document.getElementById("result").style.color = "red";
+    }
+}
+
+function nextQuestion(){
+
+    if(!answered){
+        document.getElementById("result").innerText = "🔒 Answer first!";
+        return;
+    }
+
+    scores[stage] += POINTS[stage];
+    level++;
+    progress[stage] = level;
+
+    updateScore();
+    loadQuestion();
+
+    syncProgress();
+}
+
+function syncProgress(){
+    if(!window.syncFillBlanksProgress) return;
+
+    let totalLevel = progress.easy + progress.medium + progress.hard;
+    let totalScore = scores.easy + scores.medium + scores.hard;
+
+    window.syncFillBlanksProgress({
+        stage: stage,
+        stageLevel: progress[stage],
+        stageScore: scores[stage],
+        totalLevel: totalLevel,
+        totalScore: totalScore
+    });
+}
+
+function showHint(){
+    let set = getSet();
+
+    if(level >= set.length) return;
+
+    if(!hintUsed){
+        let word = set[level].a;
+        document.getElementById("hintText").innerText =
+        "💡 Hint: " +
+        word[0].toUpperCase() +
+        " _ _ (" + word.length + " letters)";
+        hintUsed = true;
+    } else {
+        document.getElementById("hintText").innerText =
+        "❗ Only 1 hint allowed!";
+    }
+}
+
+function updateScore(){
+    let total =
+    scores.easy + scores.medium + scores.hard;
+
+    document.getElementById("scoreBox").innerHTML =
+        "⭐ Easy: " + scores.easy + "<br>" +
+        "⭐ Medium: " + scores.medium + "<br>" +
+        "⭐ Hard: " + scores.hard + "<br>" +
+        "🏆 Total: " + total;
+}
+
+document.getElementById("answer")
+.addEventListener("keypress", function(e){
+    if(e.key === "Enter"){
+        if(answered) nextQuestion();
+        else checkAnswer();
+    }
+});
+
+</script>
+
+</body>
+</html>

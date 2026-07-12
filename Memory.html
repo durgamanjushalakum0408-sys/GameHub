@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Door & Key</title>
+<style>
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Segoe UI',sans-serif;
+}
+
+body{
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:flex-start;
+padding:20px;
+overflow-y:auto;
+overflow-x:hidden;
+background:linear-gradient(-45deg,#0f2027,#203a43,#2c5364,#134e5e);
+background-size:400% 400%;
+animation:bgMove 14s ease infinite;
+}
+
+@keyframes bgMove{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+
+.top-left{
+position:fixed;
+top:15px;
+left:15px;
+z-index:999;
+}
+.top-left a{
+text-decoration:none;
+font-size:28px;
+background:rgba(255,255,255,.15);
+padding:10px 14px;
+border-radius:15px;
+backdrop-filter:blur(10px);
+}
+
+.timer{
+position:fixed;
+top:15px;
+left:80px;
+background:rgba(255,255,255,.15);
+padding:10px 15px;
+border-radius:15px;
+backdrop-filter:blur(10px);
+color:white;
+font-weight:bold;
+}
+
+.score{
+position:fixed;
+top:15px;
+right:15px;
+background:rgba(255,255,255,.15);
+padding:10px 15px;
+border-radius:15px;
+backdrop-filter:blur(10px);
+color:white;
+font-weight:bold;
+}
+
+#syncStatus{
+position:fixed;
+top:65px;
+right:15px;
+font-size:12px;
+color:#dff;
+background:rgba(255,255,255,.12);
+padding:6px 10px;
+border-radius:10px;
+max-width:200px;
+text-align:right;
+}
+
+.popup{
+position:fixed;
+top:0;left:0;
+width:100%;height:100%;
+display:flex;
+justify-content:center;
+align-items:center;
+background:rgba(0,0,0,.6);
+backdrop-filter:blur(6px);
+z-index:1000;
+}
+
+.popupBox{
+background:rgba(255,255,255,.96);
+padding:30px;
+border-radius:25px;
+text-align:center;
+width:320px;
+box-shadow:0 15px 40px rgba(0,0,0,.3);
+}
+.popupBox h2{margin-bottom:10px;color:#333;}
+.popupBox p{color:#666;font-size:13px;margin-bottom:15px;}
+.popupBox button{
+padding:12px 20px;
+margin:6px;
+border:none;
+border-radius:12px;
+font-weight:bold;
+cursor:pointer;
+background:linear-gradient(135deg,#134e5e,#71b280);
+color:white;
+}
+.selectedLevel{
+background:linear-gradient(135deg,#43e97b,#38f9d7) !important;
+}
+#resumeMsg{
+font-size:13px;
+color:#134e5e;
+font-weight:bold;
+margin-bottom:12px;
+min-height:16px;
+}
+
+.game{
+background:rgba(255,255,255,.94);
+backdrop-filter:blur(12px);
+padding:25px;
+border-radius:25px;
+text-align:center;
+box-shadow:0 15px 45px rgba(0,0,0,.3);
+margin:100px 0 30px;
+z-index:10;
+max-width:95%;
+}
+.game h2{margin-bottom:8px;color:#333;}
+.game p.sub{color:#666;font-size:13px;margin-bottom:12px;}
+
+#attemptsBox{
+font-size:13px;
+color:#c0392b;
+font-weight:bold;
+margin-bottom:10px;
+min-height:16px;
+}
+
+.maze{
+display:grid;
+gap:4px;
+justify-content:center;
+margin:15px auto;
+}
+
+.tile{
+width:50px;
+height:50px;
+display:flex;
+justify-content:center;
+align-items:center;
+font-size:22px;
+border-radius:10px;
+background:#eef3f7;
+border:2px solid #d5e0ea;
+cursor:pointer;
+transition:.15s;
+user-select:none;
+}
+.tile:hover{transform:scale(1.05);}
+.tile.current{
+background:linear-gradient(135deg,#134e5e,#71b280);
+color:white;
+}
+.tile.goal{
+background:#fff3cd;
+border-color:#f7c948;
+}
+.tile.visited{
+background:#dff3e3;
+}
+.tile.trapHit{
+background:#ffd4d4;
+border-color:#e74c3c;
+animation:shake .35s;
+}
+@keyframes shake{
+0%,100%{transform:translateX(0);}
+25%{transform:translateX(-4px);}
+75%{transform:translateX(4px);}
+}
+
+.action-btn{
+padding:12px 18px;
+margin:8px 6px 0;
+border:none;
+border-radius:12px;
+cursor:pointer;
+font-weight:bold;
+color:white;
+background:linear-gradient(135deg,#4facfe,#00f2fe);
+}
+
+#result{
+margin-top:15px;
+font-weight:bold;
+font-size:18px;
+}
+
+@media(max-width:600px){
+body{padding-top:90px;align-items:flex-start;}
+.tile{width:11vw;height:11vw;font-size:5vw;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- DIFFICULTY POPUP -->
+<div id="levelPopup" class="popup">
+    <div class="popupBox">
+        <h2>🔑 Door & Key</h2>
+        <p>Guide the key to the door. Some tiles are hidden traps — step on one and you're sent back to the start of this level.</p>
+        <p id="resumeMsg"></p>
+
+        <button onclick="chooseDifficulty(4,this)">😊 Easy (4×4)</button>
+        <button onclick="chooseDifficulty(6,this)">😎 Medium (6×6)</button>
+        <button onclick="chooseDifficulty(8,this)">🔥 Hard (8×8)</button>
+
+        <br><br>
+
+        <button id="startBtn" onclick="startGame()">▶ Start</button>
+    </div>
+</div>
+
+<!-- HOME -->
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+
+<!-- TIMER -->
+<div class="timer" id="timer">⏱ 0s</div>
+
+<!-- SCORE -->
+<div class="score" id="scoreBox">⭐ 0</div>
+
+<p id="syncStatus"></p>
+
+<!-- GAME -->
+<div class="game">
+
+    <h2>🔑 Door & Key</h2>
+    <p class="sub">Reach the door 🚪 — watch out for hidden traps!</p>
+
+    <h3 id="levelText">Level 1</h3>
+
+    <p id="attemptsBox"></p>
+
+    <div id="maze" class="maze"></div>
+
+    <div style="margin-top:15px;">
+        <button class="action-btn" onclick="restartLevel()">🔄 Restart</button>
+        <button class="action-btn" onclick="nextLevel()">➡ Next</button>
+    </div>
+
+    <p id="result"></p>
+
+    <div style="margin-top:15px;font-size:13px;color:#666;">
+    ⌨ Arrow keys to move · Enter for Next Level
+    </div>
+
+</div>
+
+<!--
+  FIREBASE: same login-once pattern as your other games. This page
+  does NOT show its own login/loading screen -- it starts instantly
+  from this device's cached progress, then quietly reconciles with the
+  server in the background. It only redirects to Login.html if there
+  truly is no session anywhere (never logged in / explicitly logged out).
+-->
+<script type="module">
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  updateDoc,
+  setDoc,
+  increment,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let currentUsername = "Player";
+let doorKeyReady = false;
+
+const LOCAL_KEY = "doorKeyProgress";
+
+function readLocalProgress(){
+  try{
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if(!raw) return { level: 1, score: 0 };
+    const parsed = JSON.parse(raw);
+    return {
+      level: parsed.level > 0 ? parsed.level : 1,
+      score: parsed.score || 0
+    };
+  }catch(e){
+    return { level: 1, score: 0 };
+  }
+}
+
+function writeLocalProgress(level, score){
+  try{
+    localStorage.setItem(LOCAL_KEY, JSON.stringify({ level, score }));
+  }catch(e){
+    // ignore -- private browsing etc, Firebase sync still works when available
+  }
+}
+
+// Start instantly from cache -- no waiting on the network.
+window.savedDoorKeyLevel = readLocalProgress().level;
+window.savedDoorKeyScore = readLocalProgress().score;
+window.dispatchEvent(new Event("doorKeyReady"));
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    window.location.href = "Login.html";
+    return;
+  }
+
+  try {
+    const playerRef = doc(db, "players", user.uid);
+    const snap = await getDoc(playerRef);
+
+    if (snap.exists()) {
+      const data = snap.data();
+      currentUsername = data.username || "Player";
+
+      const dk = (data.games && data.games.doorKey) || { level: 0, score: 0 };
+      const serverLevel = dk.level > 0 ? dk.level : 1;
+      const serverScore = dk.score || 0;
+
+      const local = readLocalProgress();
+      if (serverLevel > local.level || serverScore > local.score) {
+        window.savedDoorKeyLevel = Math.max(serverLevel, local.level);
+        window.savedDoorKeyScore = Math.max(serverScore, local.score);
+        writeLocalProgress(window.savedDoorKeyLevel, window.savedDoorKeyScore);
+        window.dispatchEvent(new Event("doorKeySync"));
+      }
+    }
+  } catch (err) {
+    console.error("Failed to load saved door-key progress:", err);
+  }
+
+  currentUser = user;
+  doorKeyReady = true;
+});
+
+window.syncDoorKeyProgress = async function ({ levelValue, addScore }) {
+  const local = readLocalProgress();
+  const newLevel = levelValue !== undefined ? levelValue : local.level;
+  const newScore = addScore ? local.score + addScore : local.score;
+  writeLocalProgress(newLevel, newScore);
+
+  if (!currentUser || !doorKeyReady) return;
+
+  const playerRef = doc(db, "players", currentUser.uid);
+  const gameUpdate = {};
+
+  if (levelValue !== undefined) {
+    gameUpdate.level = levelValue;
+  }
+  if (addScore) {
+    gameUpdate.score = increment(addScore);
+  }
+
+  if (Object.keys(gameUpdate).length === 0) return;
+
+  try {
+    // setDoc + merge creates the doc/fields if missing -- unlike updateDoc,
+    // which throws "No document to update" if the player doc doesn't exist yet.
+    await setDoc(playerRef, { games: { doorKey: gameUpdate } }, { merge: true });
+
+    // Mirror onto the public leaderboard doc -- always include BOTH
+    // score and level so the leaderboard page never shows a stale/blank level.
+    const snap = await getDoc(playerRef);
+    const dkData = snap.exists() ? ((snap.data().games && snap.data().games.doorKey) || {}) : {};
+    const totalScore = dkData.score || 0;
+    const currentLevel = dkData.level || newLevel;
+
+    await setDoc(
+      doc(db, "leaderboards", "doorKey", "scores", currentUser.uid),
+      {
+        username: currentUsername,
+        score: totalScore,
+        level: currentLevel,
+        updatedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+
+    const statusEl = document.getElementById("syncStatus");
+    if (statusEl) statusEl.innerText = "Saved ✓";
+  } catch (err) {
+    console.error("Failed to sync door-key progress:", err);
+    const statusEl = document.getElementById("syncStatus");
+    if (statusEl) statusEl.innerText = "Save failed (offline?)";
+  }
+};
+</script>
+
+<script>
+
+let size = 4;
+let level = 1;
+let score = 0;
+let attempts = 0;
+
+let grid = [];          // grid[r][c] = "safe" | "trap"
+let revealedTraps = new Set(); // "r-c" keys already hit this level attempt
+let visited = new Set();       // "r-c" keys walked on safely this attempt
+let current = { r: 0, c: 0 };
+let goal = { r: 0, c: 0 };
+
+let time = 0;
+let timer;
+let levelSolved = false;
+
+/* ---------------------------
+   RESUME FROM LOCAL CACHE (instant, fires immediately on page load)
+--------------------------- */
+window.addEventListener("doorKeyReady", function(){
+    level = window.savedDoorKeyLevel || 1;
+    score = window.savedDoorKeyScore || 0;
+
+    document.getElementById("scoreBox").innerHTML = "⭐ " + score;
+
+    const resumeMsg = document.getElementById("resumeMsg");
+    if(level > 1 || score > 0){
+        resumeMsg.innerText = "Welcome back! Resuming from Level " + level + " · ⭐ " + score;
+    }
+});
+
+/* ---------------------------
+   BACKGROUND SYNC (only if server has more progress than this device)
+--------------------------- */
+window.addEventListener("doorKeySync", function(){
+    level = window.savedDoorKeyLevel || level;
+    score = window.savedDoorKeyScore || score;
+
+    document.getElementById("scoreBox").innerHTML = "⭐ " + score;
+
+    const resumeMsg = document.getElementById("resumeMsg");
+    if(document.getElementById("levelPopup").style.display !== "none"){
+        resumeMsg.innerText = "🔄 Synced from another device — Level " + level + " · ⭐ " + score;
+    }
+});
+
+/* ---------------------------
+   DIFFICULTY SELECT
+--------------------------- */
+function chooseDifficulty(selectedSize, btn){
+    size = selectedSize;
+
+    document
+    .querySelectorAll(".popupBox button")
+    .forEach(b => b.classList.remove("selectedLevel"));
+
+    btn.classList.add("selectedLevel");
+}
+
+function startGame(){
+    document.getElementById("levelPopup").style.display = "none";
+    load();
+}
+
+/* ---------------------------
+   TRAP DENSITY (scales with difficulty + progress within it)
+--------------------------- */
+function trapDensity(){
+    let base = size===4 ? 0.15 : size===6 ? 0.20 : 0.25;
+    let bump = Math.min(0.10, (level % 20) * 0.005);
+    return Math.min(base + bump, 0.35);
+}
+
+/* ---------------------------
+   MAZE GENERATION
+   Carves a guaranteed-safe path from top-left to bottom-right first
+   (moving only right/down), so the puzzle is always solvable, then
+   scatters hidden traps on other tiles.
+--------------------------- */
+function generateMaze(n){
+
+    let g = Array.from({length:n}, () => Array(n).fill("safe"));
+    let safePath = new Set();
+
+    let r = 0, c = 0;
+    safePath.add(r+"-"+c);
+
+    while(r < n-1 || c < n-1){
+        let canRight = c < n-1;
+        let canDown = r < n-1;
+
+        if(canRight && canDown){
+            if(Math.random() < 0.5) c++; else r++;
+        } else if(canRight){
+            c++;
+        } else {
+            r++;
+        }
+
+        safePath.add(r+"-"+c);
+    }
+
+    let density = trapDensity();
+    let eligible = []; // cells that are legal trap spots (not on the safe path, not start/goal)
+
+    for(let i=0;i<n;i++){
+        for(let j=0;j<n;j++){
+            let key = i+"-"+j;
+
+            if(safePath.has(key)) continue;      // never trap the guaranteed path
+            if(i===0 && j===0) continue;         // never trap the start
+            if(i===n-1 && j===n-1) continue;     // never trap the goal
+
+            eligible.push(key);
+
+            if(Math.random() < density){
+                g[i][j] = "trap";
+            }
+        }
+    }
+
+    // Guarantee several traps -- a single trap (or zero) would make this
+    // barely different from an ordinary puzzle. Force at least a minimum
+    // count, scaled with grid size, if random placement fell short.
+    let minTraps = Math.max(3, Math.floor(n * 1.5));
+    let currentTrapCount = eligible.filter(key => {
+        let [i,j] = key.split("-").map(Number);
+        return g[i][j] === "trap";
+    }).length;
+
+    if(currentTrapCount < minTraps){
+        let remaining = eligible.filter(key => {
+            let [i,j] = key.split("-").map(Number);
+            return g[i][j] !== "trap";
+        });
+
+        // shuffle remaining eligible cells, then trap enough of them to reach the minimum
+        for(let i=remaining.length-1;i>0;i--){
+            let j = Math.floor(Math.random()*(i+1));
+            [remaining[i],remaining[j]] = [remaining[j],remaining[i]];
+        }
+
+        let needed = minTraps - currentTrapCount;
+        for(let k=0; k<needed && k<remaining.length; k++){
+            let [i,j] = remaining[k].split("-").map(Number);
+            g[i][j] = "trap";
+        }
+    }
+
+    return g;
+}
+
+/* ---------------------------
+   SCORING
+--------------------------- */
+function calculatePoints(n, timeTaken, attemptCount){
+
+    let base = n===4 ? 50 : n===6 ? 100 : 200;
+
+    let timePenalty = Math.min(Math.floor(timeTaken/5), Math.floor(base*0.4));
+    let attemptPenalty = Math.min(attemptCount*5, Math.floor(base*0.3));
+
+    let points = base - timePenalty - attemptPenalty;
+    let minPoints = Math.floor(base*0.2);
+
+    return Math.max(points, minPoints);
+}
+
+/* ---------------------------
+   LOAD LEVEL
+--------------------------- */
+function load(){
+
+    levelSolved = false;
+    attempts = 0;
+    revealedTraps = new Set();
+    visited = new Set();
+
+    grid = generateMaze(size);
+    current = { r:0, c:0 };
+    goal = { r:size-1, c:size-1 };
+    visited.add("0-0");
+
+    document.getElementById("levelText").innerText = "Level " + level;
+    document.getElementById("attemptsBox").innerText = "";
+    document.getElementById("result").innerHTML = "";
+    document.getElementById("result").style.color = "#333";
+
+    draw();
+    startTimer();
+
+    if(window.syncDoorKeyProgress){
+        window.syncDoorKeyProgress({ levelValue: level });
+    }
+}
+
+function restartLevel(){
+    if(levelSolved) return;
+    attempts++;
+    current = { r:0, c:0 };
+    visited = new Set(["0-0"]);
+    revealedTraps = new Set(); // hide trap markers again -- no memory aid on restart
+    document.getElementById("attemptsBox").innerText = "";
+    draw();
+}
+
+/* ---------------------------
+   DRAW
+--------------------------- */
+function draw(){
+
+    let maze = document.getElementById("maze");
+    maze.innerHTML = "";
+    maze.style.gridTemplateColumns = `repeat(${size}, 50px)`;
+
+    for(let r=0;r<size;r++){
+        for(let c=0;c<size;c++){
+
+            let tile = document.createElement("div");
+            tile.className = "tile";
+            tile.dataset.r = r;
+            tile.dataset.c = c;
+
+            let key = r+"-"+c;
+            let isCurrent = (r===current.r && c===current.c);
+            let isGoal = (r===goal.r && c===goal.c);
+
+            if(isGoal && !isCurrent) tile.classList.add("goal");
+            if(visited.has(key) && !isCurrent) tile.classList.add("visited");
+            if(revealedTraps.has(key)) tile.classList.add("trapHit");
+
+            if(isCurrent){
+                tile.classList.add("current");
+                tile.innerText = "🔑";
+            } else if(isGoal){
+                tile.innerText = "🚪";
+            } else if(revealedTraps.has(key)){
+                tile.innerText = "💥";
+            } else {
+                tile.innerText = "";
+            }
+
+            tile.onclick = () => attemptMove(r,c);
+
+            maze.appendChild(tile);
+        }
+    }
+}
+
+function isAdjacent(r,c,cr,cc){
+    let dr = Math.abs(r-cr);
+    let dc = Math.abs(c-cc);
+    return (dr+dc === 1);
+}
+
+/* ---------------------------
+   MOVEMENT
+--------------------------- */
+function attemptMove(r,c){
+
+    if(levelSolved) return;
+    if(!isAdjacent(r,c,current.r,current.c)) return;
+    if(r<0||r>=size||c<0||c>=size) return;
+
+    let key = r+"-"+c;
+
+    if(grid[r][c] === "trap"){
+
+        revealedTraps.add(key);
+        attempts++;
+
+        document.getElementById("attemptsBox").innerText =
+        "💥 Trap! Restarting level... (attempt " + (attempts+1) + ")";
+
+        draw();
+
+        setTimeout(()=>{
+            current = { r:0, c:0 };
+            visited = new Set(["0-0"]);
+            revealedTraps = new Set(); // hide trap markers again -- no memory aid on restart
+            draw();
+        }, 500);
+
+        return;
+    }
+
+    current = { r, c };
+    visited.add(key);
+
+    if(r === goal.r && c === goal.c){
+        winLevel();
+        return;
+    }
+
+    draw();
+}
+
+function moveDirection(key){
+
+    if(levelSolved) return;
+
+    let r = current.r;
+    let c = current.c;
+
+    if(key==="ArrowUp") r--;
+    else if(key==="ArrowDown") r++;
+    else if(key==="ArrowLeft") c--;
+    else if(key==="ArrowRight") c++;
+    else return;
+
+    if(r<0||r>=size||c<0||c>=size) return;
+
+    attemptMove(r,c);
+}
+
+document.addEventListener("keydown", function(e){
+
+    if(e.key === "Enter"){
+        if(levelSolved) nextLevel();
+        return;
+    }
+
+    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)){
+        e.preventDefault();
+        moveDirection(e.key);
+    }
+});
+
+/* ---------------------------
+   WIN
+--------------------------- */
+function winLevel(){
+
+    levelSolved = true;
+    clearInterval(timer);
+
+    let pointsEarned = calculatePoints(size, time, attempts);
+    score += pointsEarned;
+
+    document.getElementById("scoreBox").innerHTML = "⭐ " + score;
+
+    document.getElementById("result").style.color = "green";
+    document.getElementById("result").innerHTML =
+    "🎉 You reached the door! +" + pointsEarned + " pts<br>⌨️ Press ENTER or click Next ➜";
+
+    draw();
+
+    if(window.syncDoorKeyProgress){
+        window.syncDoorKeyProgress({ levelValue: level, addScore: pointsEarned });
+    }
+}
+
+function nextLevel(){
+
+    if(!levelSolved){
+        document.getElementById("result").innerHTML = "⚠ Reach the door first!";
+        return;
+    }
+
+    level++;
+
+    document.getElementById("result").innerHTML = "🚀 Loading Level " + level;
+
+    setTimeout(()=>{
+        load();
+    }, 400);
+}
+
+/* ---------------------------
+   TIMER
+--------------------------- */
+function startTimer(){
+
+    clearInterval(timer);
+    time = 0;
+    document.getElementById("timer").innerHTML = "⏱ 0s";
+
+    timer = setInterval(()=>{
+        time++;
+        let min = Math.floor(time/60);
+        let sec = time%60;
+        let txt = min>0 ? min+"m "+sec+"s" : sec+"s";
+        document.getElementById("timer").innerHTML = "⏱ " + txt;
+    }, 1000);
+}
+
+console.log("Door & Key Loaded Successfully ✅");
+</script>
+</body>
+</html>

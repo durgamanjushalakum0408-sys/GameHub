@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Fix Sentence Pro+</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:hidden;
+
+    background:linear-gradient(-45deg,#ff9a9e,#fad0c4,#a18cd1,#84fab0,#8fd3f4);
+    background-size:400% 400%;
+    animation:bgMove 10s ease infinite;
+}
+
+@keyframes bgMove{
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+
+/* floating circles */
+.circle{
+    position:absolute;
+    border-radius:50%;
+    background:rgba(255,255,255,0.2);
+    animation:float 15s linear infinite;
+}
+
+.circle:nth-child(1){width:80px;height:80px;left:10%;}
+.circle:nth-child(2){width:120px;height:120px;left:80%;}
+.circle:nth-child(3){width:60px;height:60px;left:50%;}
+
+@keyframes float{
+    from{transform:translateY(100vh);}
+    to{transform:translateY(-120px);}
+}
+
+/* SCORE */
+.score{
+    position:absolute;
+    top:15px;
+    right:15px;
+    background:rgba(255,255,255,0.9);
+    padding:8px 12px;
+    border-radius:12px;
+    font-weight:bold;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+/* HINT BUTTON */
+.top-right{
+    position:absolute;
+    top:40px;
+    right:2px;
+}
+
+.top-right button{
+    background:linear-gradient(135deg,#ff9800,#ff5722);
+    border:none;
+    padding:6px 30px;
+    border-radius:10px;
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.top-right button:hover{
+    transform:scale(1.05);
+}
+
+/* GAME CARD */
+.game{
+    background:rgba(255,255,255,0.92);
+    backdrop-filter:blur(10px);
+
+    padding:25px;
+    border-radius:25px;
+    width:420px;
+    max-width:95%;
+
+    text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,0.2);
+}
+
+h2{
+    margin-bottom:10px;
+    color:#333;
+}
+
+#level{
+    color:#555;
+    font-weight:bold;
+    margin-bottom:10px;
+}
+
+.sentence{
+    color:#ff3b3b;
+    font-size:20px;
+    margin:15px 0;
+    font-weight:bold;
+}
+
+/* INPUT */
+input{
+    width:90%;
+    padding:12px;
+    border-radius:12px;
+    border:1px solid #ccc;
+    outline:none;
+    font-size:14px;
+}
+
+/* BUTTONS */
+button{
+    width:45%;
+    padding:12px;
+    margin-top:12px;
+    border:none;
+    border-radius:12px;
+    background:linear-gradient(135deg,#6a11cb,#2575fc);
+    color:white;
+    font-weight:bold;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+/* RESULT */
+#result{
+    margin-top:10px;
+    font-weight:bold;
+}
+
+/* TOP UI */
+.top-left{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+}
+
+#syncStatus{
+    margin-top:8px;
+    font-size:12px;
+    color:#888;
+}
+
+#loadingOverlay{
+    position:fixed;
+    inset:0;
+    background:rgba(255,255,255,0.95);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:18px;
+    font-weight:bold;
+    color:#ff3b3b;
+    z-index:999;
+}
+</style>
+
+</head>
+
+<body>
+<div id="loadingOverlay">Loading your progress...</div>
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="circle"></div>
+
+<div class="score" id="scoreBox">⭐ 0</div>
+
+<div class="top-right">
+    <button onclick="hint()">💡 Hint</button>
+</div>
+
+<div class="game">
+
+    <h2>Fix the Sentence 🎯</h2>
+    <p id="level">Level 1</p>
+
+    <div class="sentence" id="wrong"></div>
+
+    <input id="input" placeholder="Type correct sentence">
+
+    <br>
+
+    <button id="submitBtn" onclick="check()">Submit</button>
+    <button id="nextBtn" onclick="next()">Next ➡️</button>
+
+    <p id="result"></p>
+    <p id="syncStatus"></p>
+
+</div>
+
+<!-- ============ FIREBASE (v9 modular, via CDN) ============ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+    getAuth,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+    authDomain: "gameapp-456dd.firebaseapp.com",
+    projectId: "gameapp-456dd",
+    storageBucket: "gameapp-456dd.firebasestorage.app",
+    messagingSenderId: "475896813226",
+    appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const GAME_KEY = "fixSentence"; // matches games.<key> in the players/{uid} doc
+
+let currentUser = null;
+let currentUsername = "Player";
+let playerRef = null;
+let gameReady = false;
+
+onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        window.location.href = "Login.html";
+        return;
+    }
+
+    currentUser = user;
+    playerRef = doc(db, "players", user.uid);
+
+    try {
+        const snap = await getDoc(playerRef);
+        if (snap.exists()) {
+            const data = snap.data();
+            currentUsername = data.username || "Player";
+            const g = (data.games && data.games[GAME_KEY]) || { level: 0, score: 0 };
+            window.__savedLevel = g.level > 0 ? g.level : 1;
+            window.__savedScore = g.score || 0;
+        } else {
+            window.__savedLevel = 1;
+            window.__savedScore = 0;
+        }
+    } catch (err) {
+        console.error("Failed to load progress:", err);
+        window.__savedLevel = 1;
+        window.__savedScore = 0;
+    }
+
+    gameReady = true;
+    document.getElementById("loadingOverlay").style.display = "none";
+
+    window.startGameEngine();
+});
+
+window.saveProgress = async function (level, score) {
+    const statusEl = document.getElementById("syncStatus");
+    if (!currentUser || !gameReady) return;
+
+    try {
+        if (statusEl) statusEl.innerText = "Saving...";
+
+        await setDoc(playerRef, {
+            games: {
+                [GAME_KEY]: { level: level, score: score }
+            }
+        }, { merge: true });
+
+        await setDoc(
+            doc(db, "leaderboards", GAME_KEY, "scores", currentUser.uid),
+            {
+                username: currentUsername,
+                level: level,
+                score: score,
+                updatedAt: serverTimestamp()
+            },
+            { merge: true }
+        );
+
+        if (statusEl) statusEl.innerText = "Saved ✓";
+    } catch (err) {
+        console.error("Failed to save progress:", err);
+        if (statusEl) statusEl.innerText = "Save failed (offline?)";
+    }
+};
+</script>
+
+<!-- ============ GAME LOGIC ============ -->
+<script>
+let level = 1;
+let score = 0;
+let isCorrect = false;
+let hintCount = 0;
+let questions = [
+{
+wrong:"I am drink milk every day",
+correct:"I drink milk every day",
+tense:"Present Simple",
+explanation:"Do not use 'am' with base verb for routine",
+verb:"drink"
+},
+{
+wrong:"I writing a letter",
+correct:"I am writing a letter",
+tense:"present continuous",
+explanation:"Use helping verb 'am/is/are'",
+verb:"writing"
+},
+{
+wrong:"I have finish my homework",
+correct:"I have finished my homework",
+tense:"present perfect",
+explanation:"Use V3 (past participle)",
+verb:"finished"
+},
+{
+wrong:"I have been play for one hour",
+correct:"I have been playing for one hour",
+tense:"present perfect continuous",
+explanation:"Use verb + ing",
+verb:"playinig"
+},
+{
+wrong:"I watch a movie yesterday",
+correct:"I watched a movie yesterday",
+tense:"past simple",
+explanation:"Use past form (V2)",
+verb:"watched"
+},
+{
+wrong:"I was read a book",
+correct:"I was reading a book",
+tense:"past continuous",
+explanation:"Use was/were + ing",
+verb:"reading"
+},
+{
+wrong:"I had eat before you came",
+correct:"I had eaten before you came",
+tense:"past perfect",
+explanation:"I had eat before you came",
+verb:"eaten"
+},
+{
+wrong:"I had been wait for 10 minutes",
+correct:"I had been waiting for 10 minutes",
+tense:"past perfect continuous",
+explanation:"Use had been + ing",
+verb:"waiting"
+},
+{
+wrong:"I will going call you",
+correct:"I will call you",
+tense:"Future simple",
+explanation:"Use base verb after 'will'",
+verb:"call"
+},
+{
+wrong:"I will be study tonight",
+correct:"I will be studying tonight",
+tense:"Future continuous",
+explanation:"Use will be + ing",
+verb:"play"
+},
+{
+wrong:"I will have finish my work",
+correct:"I will have finished my work",
+tense:"Future perfect",
+explanation:"Use will have + V3",
+verb:"finished"
+},
+{
+wrong:"I will have been run for one hour",
+correct:"I will have been running for one hour",
+tense:"Future perfect continuous",
+explanation:"Use will have been + ing",
+verb:"running"
+},
+{
+wrong:"She manage multiple projects efficiently",
+correct:"She manages multiple projects efficiently",
+tense:"present simple",
+explanation:"Add -s/es for third person (she)",
+verb:"manages"
+},
+{
+wrong:"They is discussing the policy",
+correct:"They are discussing the policy",
+tense:"present continuous",
+explanation:"'They' uses 'are'",
+verb:"discussing"
+},
+{
+wrong:"He have completed the assignment",
+correct:"He has completed the assignment",
+tense:"Present Perfect",
+explanation:"Use 'has' with he/she/it",
+verb:"completed"
+},
+{
+wrong:"She has been prepare since morning ",
+correct:"She has been preparing since morning",
+tense:"Present Perfect Continuous",
+explanation:" Use continuous form (-ing)",
+verb:"preparing"
+},
+{
+wrong:"He solve the complex problem ",
+correct:"He solved the complex problem",
+tense:"Past Simple",
+explanation:" Past action needs V2",
+verb:"solved"
+},
+{
+wrong:"They was traveling across country",
+correct:"They were traveling across the country",
+tense:"Past Continuous",
+explanation:"'They' uses 'were'",
+verb:"traveling"
+},
+{
+wrong:"She had finish the report",
+correct:" She had finished the report",
+tense:"Past Perfect",
+explanation:"Use past participle",
+verb:"finished"
+},
+{  
+wrong:"They had been work for months",
+correct:"They had been working for months",
+tense:"Past Perfect Continuous",
+explanation:"Continuous form required",
+verb:" working"
+},
+{
+wrong: "She will explains the concept",
+correct:" She will explain the concept",
+tense: "Future Simple",
+explanation:" No 's' after 'will'",
+verb: "explain"
+},
+{
+wrong: "They will be attend the conference",
+correct:" They will be attending the conference",
+tense: "Future Continuous",
+explanation: "Use continuous form",
+verb: "attending"
+},
+{
+wrong: "He will have complete the construction",
+correct:" He will have completed the construction",
+tense: "Future Perfect",
+explanation:" Use past participle",
+verb: "completed"
+},
+{
+wrong: "She will have been teach for five years",
+correct:" She will have been teaching for five years",
+tense: "Future Perfect Continuous",
+explanation:" Use continuous verb form",
+verb: "teaching"
+}
+];
+/* LOAD */
+function load(){
+    let q = questions[level-1];
+
+    document.getElementById("wrong").innerText = q.wrong;
+    document.getElementById("input").value = "";
+    document.getElementById("result").innerText = "";
+    document.getElementById("level").innerText = "Level " + level;
+    document.getElementById("scoreBox").innerText = "⭐ " + score;
+
+    isCorrect = false;
+    hintCount = 0;
+}
+
+/* CHECK */
+function check(){
+
+    let user = document.getElementById("input").value.toLowerCase().trim();
+    let correct = questions[level-1].correct.toLowerCase();
+
+    if(user === correct){
+        isCorrect = true;
+
+        document.getElementById("result").innerText = "✅ Correct!";
+        document.getElementById("result").style.color = "green";
+
+        score++;
+        document.getElementById("scoreBox").innerText = "⭐ " + score;
+
+        if (window.saveProgress) window.saveProgress(level, score);
+
+    } else {
+        document.getElementById("result").innerHTML =
+        "❌ Wrong!<br>📘 " + questions[level-1].explanation;
+        document.getElementById("result").style.color = "red";
+    }
+}
+
+/* NEXT */
+function next(){
+
+    if(!isCorrect){
+        document.getElementById("result").innerText = "🔒 Please answer first!";
+        return;
+    }
+
+    level++;
+
+    if(level > questions.length){
+        document.getElementById("wrong").innerText = "";
+        document.getElementById("result").innerHTML =
+        "🏆 Game Completed! Final Score: " + score;
+        if (window.saveProgress) window.saveProgress(level - 1, score);
+        return;
+    }
+
+    load();
+    if (window.saveProgress) window.saveProgress(level, score);
+}
+
+/* START — called once auth + saved progress are ready */
+window.startGameEngine = function(){
+    level = Math.min(window.__savedLevel || 1, questions.length);
+    score = window.__savedScore || 0;
+    load();
+};
+
+/* HINT */
+function hint(){
+
+    let q = questions[level-1];
+    hintCount++;
+
+    if(hintCount === 1){
+        document.getElementById("result").innerText = "💡 Tense: " + q.tense;
+    }
+    else if(hintCount === 2){
+        document.getElementById("result").innerText = "💡 Verb: " + q.verb;
+    }
+    else{
+        document.getElementById("result").innerText = "💡 Answer: " + q.correct;
+    }
+}
+
+/* ENTER KEY FIX (MAIN FIX 🔥) */
+document.getElementById("input").addEventListener("keydown", function(e){
+
+    if(e.key === "Enter"){
+
+        if(!isCorrect){
+            check();
+        } else {
+            next();
+        }
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Crossword Pro Game</title>
+
+<style>
+body{
+background:linear-gradient(135deg,#ffd89b,#ff9a9e);
+text-align:center;
+font-family:Arial;
+}
+/* TOP UI */
+.top-left{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+}
+h1{color:white;}
+
+.hints{
+max-width:600px;
+margin:auto;
+background:white;
+padding:20px;
+border-radius:20px;
+text-align:left;
+}
+
+.crossword{
+position:relative;
+width:360px;
+
+margin:30px auto;
+height: 350px;
+}
+
+.box{
+position:absolute;
+width:50px;
+height:50px;
+border:none;
+border-radius:10px;
+background:white;
+font-size:26px;
+text-align:center;
+}
+
+.correct{background:#4CAF50;color:white;}
+
+.score{
+position:absolute;
+top:10px;
+right:10px;
+background:white;
+padding:5px 10px;
+border-radius:10px;
+font-weight:bold;
+}
+
+button{
+padding:10px 20px;
+border:none;
+border-radius:20px;
+background:#ff5722;
+color:white;
+margin-top:10px;
+cursor:pointer;
+}
+
+#syncStatus{
+    font-size:12px;
+    color:#fff;
+    margin-top:6px;
+}
+
+#loadingOverlay{
+    position:fixed;
+    inset:0;
+    background:rgba(255,255,255,0.95);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:18px;
+    font-weight:bold;
+    color:#ff5722;
+    z-index:999;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="loadingOverlay">Loading your progress...</div>
+
+<!-- TOP LEFT -->
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+
+<div class="score">⭐ Score: <span id="score">0</span></div>
+
+<h1 id="title">Level 1</h1>
+
+<div class="hints" id="hints"></div>
+
+<div class="crossword" id="grid"></div>
+
+<button onclick="check()">Check</button>
+<button onclick="next()">Next ➡️</button>
+
+<p id="syncStatus"></p>
+
+<!-- ============ FIREBASE (v9 modular, via CDN) ============ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+    getAuth,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+    authDomain: "gameapp-456dd.firebaseapp.com",
+    projectId: "gameapp-456dd",
+    storageBucket: "gameapp-456dd.firebasestorage.app",
+    messagingSenderId: "475896813226",
+    appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const GAME_KEY = "crossword"; // matches games.<key> in the players/{uid} doc
+
+let currentUser = null;
+let currentUsername = "Player";
+let playerRef = null;
+let gameReady = false;
+
+onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        window.location.href = "Login.html";
+        return;
+    }
+
+    currentUser = user;
+    playerRef = doc(db, "players", user.uid);
+
+    await loadProgress();
+    document.getElementById("loadingOverlay").style.display = "none";
+
+    gameReady = true;
+
+    window.startGameEngine();
+});
+
+async function loadProgress() {
+    try {
+        const snap = await getDoc(playerRef);
+        if (snap.exists()) {
+            const data = snap.data();
+            currentUsername = data.username || "Player";
+            const g = (data.games && data.games[GAME_KEY]) || { level: 0, score: 0 };
+            window.__savedLevel = g.level || 0;
+            window.__savedScore = g.score || 0;
+        } else {
+            window.__savedLevel = 0;
+            window.__savedScore = 0;
+        }
+    } catch (err) {
+        console.error("Failed to load progress:", err);
+        window.__savedLevel = 0;
+        window.__savedScore = 0;
+    }
+}
+
+window.saveProgress = async function (level, score, completed) {
+    const statusEl = document.getElementById("syncStatus");
+    if (!currentUser || !gameReady) return;
+
+    try {
+        if (statusEl) statusEl.innerText = "Saving...";
+
+        await setDoc(playerRef, {
+            games: {
+                [GAME_KEY]: { level: level, score: score }
+            }
+        }, { merge: true });
+
+        await setDoc(
+            doc(db, "leaderboards", GAME_KEY, "scores", currentUser.uid),
+            {
+                username: currentUsername,
+                level: level,
+                score: score,
+                updatedAt: serverTimestamp()
+            },
+            { merge: true }
+        );
+
+        if (statusEl) statusEl.innerText = "Saved ✓";
+    } catch (err) {
+        console.error("Failed to save progress:", err);
+        if (statusEl) statusEl.innerText = "Save failed (offline?)";
+    }
+};
+</script>
+
+<!-- ============ GAME LOGIC ============ -->
+<script>
+
+let level = 0;
+let score = 0;
+let isLevelSolved = false; // prevents double-counting score on repeated "Check" clicks
+
+/* ✅ PROPER MATCHED CROSSWORDS */
+let levels = [
+
+/* LEVEL 1 */
+{
+hints:`<b>Across</b><br>1.A long yellow fruit.<br>2.A method of checking performance or skill.<br><br><b>Down</b><br>3.A bird's Home.`,
+grid:[
+["B","A","N","A","N","A"],
+[null,null,"E",null,null,null],
+[null,null,"S",null,null,null],
+[null,null,"T","E","S","T"]
+]
+},
+
+/* LEVEL 2 */
+{
+hints:`<b>Across</b><br>1.A common illness causing sneezing and cough.<br>2.Found in sea water.<br><br><b>Down</b><br>3.Opposite of First.`,
+grid:[
+["C","O","L","D",null,null],
+[null,null,"A",null,null,null],
+[null,null,"S","A","L","T"],
+[null,null,"T",null,null,null]
+]
+},
+
+{
+hints: '<b>Across</b><br>1.A place to keep money.<br>2.It is a number.<br><br><b>Down</b><br>3.My self another word.',
+
+grid:[
+["B","A","N","K",null,null,null],
+[null,null,"A",null,null,null,null],
+[null,null,"M",null,null,null,null],
+[null,null,"E","I","G","H","T"]
+]
+},
+
+/*level 3*/
+{
+hints: '<b>Across</b><br>1.A place to study.<br>2.A fine material made by silkworms.<br><br><b>Down</b><br>3.Where clouds are.  <br>4.Someone who organizes or presents an event. ',
+
+grid:[
+["S","C","H","O","O","L"],
+["K",null,"O",null,null,null],
+["Y",null,"S","I","L","K"],
+[null,null,"T",null,null,null]
+]
+},
+
+
+/* LEVEL 4 */
+{
+hints:`<b>Across</b><br>1.A loyal animal kept at home.<br>2.A sweet fruit, it can be red or green.<br><br><b>Down</b><br>3.A form animal with horns.<br>4.A thin pointed object used to attach paper on board.`,
+grid:[
+["D","O","G",null,null,null,null],
+[null,null,"O",null,null,null,null],
+[null,null,"A","P","P","L","E"],
+[null,null,"T",null,"I",null,null],
+[null,null,null,null,"N",null,null]
+]
+},
+
+/* LEVEL 5 */
+{
+hints: '<b>Across</b><br>1.A quiet place where people read and borrow books.<br>2.A door used to enter or exit a place.  <br><br><b>Down</b><br>3.A strong feeling of liking someone.<br>4.Something used to carry things.  ',
+grid:[
+["L","I","B","R","A","R","Y"],
+["O",null,"A",null,null,null,null,],
+["V",null,"G","A","T","E",null],
+["E",null,null,null,null,null,null,]
+]
+},
+
+/* LEVEL 6 */
+{
+hints:`<b>Across</b><br>1.Universal solvent. <br>2.Portrays character. <br><br><b>Down</b><br>3.Cheese lover<br>4.A freshwater body that shapes land through erosion`,
+grid:[
+[null,"R",null,null,null],
+["W","A","T","E","R"],
+[null,"T",null,null,"I"],
+[null,null,null,null,"V"],
+[null,null,null,null,"E"],
+["A","C","T","O","R"]
+]
+},
+
+/* LEVEL 7 */
+{
+hints:`<b>Across</b><br>1.Bird that fly above the clouds.<br>2.People drink it in mroning.<br>3.Used to write on paper.<br><br><b>Down</b><br>4.A berry commonly grown on vines<br>5.To get money for work`,
+grid:[
+["E","A","G","L","E"],
+[null,null,"R",null,"A"],
+["T","E","A",null,"R"],
+[null,null,"P","E","N"],
+[null,null,"E",null,null]
+]
+},
+/* LEVEL 8 */
+{
+hints: '<b>Across</b><br>1.A bird that swims & It says “quack”.<br>2.Everything around us.<br>3.A direction,Where the sun rises.<br><br><b>Down</b><br>4.Evening meal.<br>5.Something required.',
+
+grid:[
+["D","U","C","K",null,"N"],
+["I",null,null,null,null,"E"],
+["N","A","T","U","R","E"],
+["N",null,null,null,null,"D"],
+["E","A","S","T",null,null],
+["R",null,null,null,null,null]
+]
+},
+/* LEVEL 7 */
+{
+hints: '<b>Across</b><br>1.Used to wipe your nose or clean something.<br>2.Earth is one of the.<br>3.A green animal that jumps and croaks. <br><br><b>Down</b><br> 4.A place where people pray.<br>5.We usually what do, to QR code.  ',
+grid:[
+["T","I","S","S","U","E",null,null],
+["E",null,null,"C",null,null,null,null],
+["M",null,null,"A",null,null,null,null],
+["P","L","A","N","E","T",null,null],
+["L",null,null,null,"A",null,null,null],
+["E",null,null,null,"F","R","O","G"]
+]
+},
+
+/* LEVEL 8 */
+{
+hints:`<b>Across</b><br>1.Used to cross a river.<br>2.Usually people do ,to avoid food.<br>3.Worn on wrist,used to check time.<br><br><b>Down</b><br>4.Another name of Sita.<br>5.A label attached for identification or categorize something.`,
+grid:[
+["B","R","I","D","G","E"],
+[null,"A",null,null,null,null],
+[null,"D","I","T","E",null],
+[null,"H",null,null,null,null],
+["W","A","T","C","H",null],
+[null,null,"A",null,null,null],
+[null,null,"G",null,null,null]
+]
+},
+
+/* LEVEL 9 */
+{
+hints:`<b>Across</b><br>
+1.A situation that is hard to explain.<br>
+2.Opposite of before.<br>
+3.Produced by magnetism.<br><br>
+
+<b>Down</b><br>
+4. Not big,not small.<br>
+5. 12 months<br>`,
+
+grid:[
+["M","Y","S","T","E","R","Y",null],
+["E",null,null,null,null,null,"E",null],
+["D",null,null,null,null,null,"A",null],
+["I",null,"A","F","T","E","R",null],
+["U",null,null,"A",null,null,null,null],
+["M","A","G","N","E","T","I","C"]
+]
+},
+
+/* LEVEL 10 */
+{
+hints: '<b>Across</b><br>1.Opposite of cold.<br>2.Used to write on paper.<br>3.To chew and swallow.<br>4.A person who guides others. <br><br><b>Down</b><br>4.A building where guests pay to stay.<br>5.A particular area or spot.<br>6. Eaten on birthdays.',
+
+grid:[
+["H","O","T",null,"P","E","N","C","I","L"],
+["O",null,null,null,"L",null,"A",null,null,null],
+["T",null,null,null,"A",null,"K",null,null,null],
+["E",null,null,null,"C",null,"E","A","T",null],
+["L","E","A","D","E","R",null,null,null,null]
+]
+},
+/* level 11 */
+{
+hints: '<b>Across</b><br>1.Not Dark.<br>2.Used while preparing or eating food.<br>3.Colour seen in Rose.   <br><br><b>Down</b><br>4.Very good,similar word.<br>5.A mass of water droplets in sky.<br>6.Made of bricks or concrete.  ',
+
+grid:[
+["S",null,"C",null,null,null,null,null,"W"],
+["U",null,"L","I","G","H","T",null,"A"],
+["P",null,"O",null,null,null,null,null,"L"],
+["E",null,"U","T","E","N","S","I","L"],
+["R","E","D",null,null,null,null,null,null]
+]
+},
+/*level 12*/
+{
+hints: '<br>Across</b><br>1.It shines at night but has no light of its own.<br>2.A type of butter.<br>3.Residue left after complete combustion.<br>4.A cloth used after bathing to absorb water. <br><br><b>Down</b><br>5.Bigger than sea.<br>6.Time for sleep.<br>7.Measured in years.  ',
+grid:[
+["M","O","O","N",null,null,"A",null],
+[null,"C",null,"I",null,null,"G",null],
+[null,"E",null,"G","H","E","E",null],
+[null,"A","S","H",null,null,null,null],
+[null,"N",null,"T","O","W","E","L"]
+]
+},
+
+
+/*level 13*/
+{
+hints:`<b>Across</b><br>1.Used to tie things.<br>2.A word to say when leaving.<br>3.Not old<br>4.A container to hold liquids.<br>5.A group of letters.<br><br><b>Down</b><br>6.A device that produces light when electricity flows.<br>7.Sound of a drum.<br>8.seen after rain.`,
+grid:[
+["B",null,null,null,"R","O","P","E"],
+["U", null,"B",null,"A",null,null,null],
+["L",null,"E",null,"I",null,null,null],
+["B","Y","E",null,"N","E","W",null],
+[null,null,"T","U","B",null,null,null],
+[null,null,null,null,"O",null,null,null],
+[null,null,null,null,"W","O","R","D"]
+]
+},
+
+];
+
+/* CREATE GRID */
+function loadLevel(){
+
+let data = levels[level];
+
+document.getElementById("title").innerText = "Level " + (level+1);
+document.getElementById("hints").innerHTML = data.hints;
+
+let grid = document.getElementById("grid");
+grid.innerHTML = "";
+
+isLevelSolved = false;
+
+for(let r=0;r<data.grid.length;r++){
+for(let c=0;c<data.grid[r].length;c++){
+
+if(data.grid[r][c] !== null){
+
+let box = document.createElement("input");
+box.maxLength = 1;
+box.className = "box";
+
+box.dataset.answer = data.grid[r][c];
+box.dataset.key = r+"-"+c;
+
+box.style.left = c*55 + "px";
+box.style.top = r*55 + "px";
+
+box.oninput = ()=>{
+box.value = box.value.toUpperCase();
+
+if(box.value === box.dataset.answer){
+box.classList.add("correct");
+}else{
+box.classList.remove("correct");
+}
+};
+
+grid.appendChild(box);
+}
+}
+}
+
+}
+
+/* CHECK */
+function check(){
+
+let boxes = document.querySelectorAll(".box");
+let correct = true;
+
+boxes.forEach(b=>{
+if(b.value !== b.dataset.answer){
+correct = false;
+}
+});
+
+if(correct){
+
+// only award points the FIRST time this level is solved
+// (fixes bug: previously clicking "Check" repeatedly kept adding score)
+if(!isLevelSolved){
+score++;
+document.getElementById("score").innerText = score;
+if (window.saveProgress) window.saveProgress(level, score, false);
+}
+
+isLevelSolved = true;
+alert("🎉 Correct!");
+
+}else{
+alert("❌ Try again!");
+}
+}
+
+/* NEXT */
+function next(){
+
+if(!isLevelSolved){
+alert("🔒 Solve this puzzle first!");
+return;
+}
+
+if(level < levels.length-1){
+level++;
+loadLevel();
+if (window.saveProgress) window.saveProgress(level, score, false);
+}else{
+alert("🏆 Game Completed!");
+if (window.saveProgress) window.saveProgress(level, score, true);
+}
+}
+
+/* START — called once auth + saved progress are ready */
+window.startGameEngine = function(){
+level = Math.min(window.__savedLevel || 0, levels.length - 1);
+score = window.__savedScore || 0;
+
+document.getElementById("score").innerText = score;
+loadLevel();
+};
+
+</script>
+</body>
+</html>

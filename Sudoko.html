@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Sudoku Pro Ultra</title>
+<style>
+.fixed{
+    background:#eef6ff;
+    font-weight:bold;
+}
+.used{
+    background:#999 !important;
+    color:white;
+}
+.wave{
+    animation:wave .3s;
+}
+@keyframes wave{
+0%{
+transform:scale(1);
+}
+50%{
+transform:scale(1.15);
+}
+100%{
+transform:scale(1);
+}
+}
+#result{
+    margin-top:15px;
+    font-size:18px;
+    font-weight:bold;
+}
+.numpad{
+    margin-top:10px;
+}
+.numpad button{
+    width:45px;
+    height:45px;
+    margin:4px;
+    border:none;
+    border-radius:10px;
+    background:#4facfe;
+    color:white;
+    cursor:pointer;
+    font-size:16px;
+}
+.numpad button:hover{
+    transform:scale(1.08);
+}
+.selected{
+    background:#bbdefb !important;
+}
+.highlight{
+    background:#e3f2fd !important;
+}
+.error{
+    background:#ffcdd2 !important;
+}
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Segoe UI',sans-serif;
+}
+body{
+margin:0;
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:flex-start;
+padding:20px;
+overflow-y:auto;
+overflow-x:hidden;
+background:
+linear-gradient(
+-45deg,
+#667eea,
+#764ba2,
+#4facfe,
+#43e97b
+);
+background-size:400% 400%;
+animation:bgMove 12s ease infinite;
+}
+/* ANIMATED BACKGROUND */
+
+@keyframes bgMove{
+
+0%{
+background-position:0% 50%;
+}
+
+50%{
+background-position:100% 50%;
+}
+
+100%{
+background-position:0% 50%;
+}
+
+}
+
+.circle{
+
+position:absolute;
+
+border-radius:50%;
+
+background:rgba(255,255,255,.15);
+
+backdrop-filter:blur(5px);
+
+animation:float 15s linear infinite;
+
+}
+
+.circle:nth-child(1){
+width:120px;
+height:120px;
+left:5%;
+animation-duration:14s;
+}
+
+.circle:nth-child(2){
+width:180px;
+height:180px;
+left:75%;
+animation-duration:20s;
+}
+
+.circle:nth-child(3){
+width:90px;
+height:90px;
+left:45%;
+animation-duration:16s;
+}
+
+@keyframes float{
+
+from{
+transform:translateY(110vh);
+}
+
+to{
+transform:translateY(-150px);
+}
+
+}
+
+/* HOME */
+
+.top-left{
+
+position:fixed;
+top:15px;
+left:15px;
+z-index:999;
+
+}
+
+.top-left a{
+
+text-decoration:none;
+font-size:28px;
+
+background:rgba(255,255,255,.2);
+
+padding:10px 14px;
+
+border-radius:15px;
+
+backdrop-filter:blur(10px);
+
+}
+
+/* TIMER */
+
+.timer{
+
+position:fixed;
+
+top:15px;
+left:80px;
+
+background:rgba(255,255,255,.2);
+
+padding:10px 15px;
+
+border-radius:15px;
+
+backdrop-filter:blur(10px);
+
+color:white;
+font-weight:bold;
+
+}
+
+/* SCORE */
+
+.score{
+
+position:fixed;
+
+top:15px;
+right:15px;
+
+background:rgba(255,255,255,.2);
+
+padding:10px 15px;
+
+border-radius:15px;
+
+backdrop-filter:blur(10px);
+
+color:white;
+font-weight:bold;
+
+}
+
+/* BEST TIME */
+
+#bestTimeBox{
+
+position:fixed;
+
+top:65px;
+right:15px;
+
+background:rgba(255,255,255,.2);
+
+padding:10px;
+
+border-radius:15px;
+
+backdrop-filter:blur(10px);
+
+font-size:13px;
+
+color:white;
+
+max-width:220px;
+
+}
+
+/* POPUP */
+
+.popup{
+
+position:fixed;
+
+top:0;
+left:0;
+
+width:100%;
+height:100%;
+
+display:flex;
+justify-content:center;
+align-items:center;
+
+background:rgba(0,0,0,.5);
+
+backdrop-filter:blur(6px);
+
+z-index:1000;
+
+}
+
+.popupBox{
+
+background:rgba(255,255,255,.95);
+
+padding:30px;
+
+border-radius:25px;
+
+text-align:center;
+
+width:320px;
+
+box-shadow:
+0 15px 40px rgba(0,0,0,.25);
+
+}
+
+.popupBox h2{
+
+margin-bottom:20px;
+color:#444;
+
+}
+
+.popupBox button{
+
+padding:12px 20px;
+
+margin:6px;
+
+border:none;
+
+border-radius:12px;
+
+font-weight:bold;
+
+cursor:pointer;
+
+background:
+linear-gradient(
+135deg,
+#667eea,
+#764ba2
+);
+
+color:white;
+
+}
+
+.selectedLevel{
+
+background:
+linear-gradient(
+135deg,
+#43e97b,
+#38f9d7
+) !important;
+
+}
+
+#resumeMsg{
+    font-size:13px;
+    color:#4f46e5;
+    font-weight:bold;
+    margin-bottom:12px;
+    min-height:16px;
+}
+
+/* GAME CARD */
+
+.game{
+
+background:rgba(255,255,255,.92);
+
+backdrop-filter:blur(12px);
+
+padding:25px;
+
+border-radius:25px;
+
+text-align:center;
+
+box-shadow:0 15px 45px rgba(0,0,0,.25);
+
+margin:100px 0 30px;
+
+z-index:10;
+
+}
+
+.game h2{
+
+margin-bottom:15px;
+
+color:#444;
+
+}
+
+/* GRID */
+
+.grid{
+
+display:grid;
+
+justify-content:center;
+
+margin:15px auto;
+
+border:5px solid #333;
+
+}
+
+.grid input{
+
+width:50px;
+height:50px;
+
+text-align:center;
+
+font-size:20px;
+font-weight:bold;
+
+border:1px solid #999;
+
+outline:none;
+
+transition:.3s;
+
+}
+
+.grid input:focus{
+
+background:#dff9fb;
+
+}
+
+.highlight{
+
+background:#d6eaff !important;
+
+}
+
+.selected{
+
+background:#b7d7ff !important;
+
+outline:2px solid #4facfe;
+
+}
+
+.error{
+
+background:#ffd4d4 !important;
+
+}
+
+/* NUMPAD */
+
+.numpad{
+
+margin-top:15px;
+
+}
+
+.numpad button{
+
+width:48px;
+height:48px;
+
+margin:4px;
+
+border:none;
+
+border-radius:12px;
+
+font-weight:bold;
+
+cursor:pointer;
+
+background:
+linear-gradient(
+135deg,
+#667eea,
+#764ba2
+);
+
+color:white;
+
+transition:.3s;
+
+}
+
+.numpad button:hover{
+
+transform:scale(1.08);
+
+}
+
+.used{
+
+background:#aaa !important;
+
+}
+
+/* MAIN BUTTONS */
+
+.action-btn{
+
+padding:12px 18px;
+
+margin:8px;
+
+border:none;
+
+border-radius:12px;
+
+cursor:pointer;
+
+font-weight:bold;
+
+color:white;
+
+background:
+linear-gradient(
+135deg,
+#4facfe,
+#00f2fe
+);
+
+}
+
+#result{
+
+margin-top:15px;
+
+font-weight:bold;
+
+font-size:18px;
+
+}
+
+/* MOBILE */
+
+@media(max-width:600px){
+
+body{
+
+align-items:flex-start;
+
+padding-top:90px;
+
+}
+
+.game{
+
+width:96%;
+
+padding:15px;
+
+margin-bottom:30px;
+
+}
+
+.grid input{
+
+width:10vw;
+height:10vw;
+font-size:16px;
+
+}
+
+.numpad button{
+
+width:42px;
+height:42px;
+margin:3px;
+
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="circle"></div>
+<!-- LEVEL POPUP -->
+
+<div id="levelPopup" class="popup">
+
+    <div class="popupBox">
+
+        <h2>🎮 Choose Difficulty</h2>
+
+        <p id="resumeMsg"></p>
+
+        <button onclick="chooseLevel(4,this)">
+            😊 Easy
+        </button>
+
+        <button onclick="chooseLevel(6,this)">
+            😎 Medium
+        </button>
+
+        <button onclick="chooseLevel(9,this)">
+            🔥 Hard
+        </button>
+
+        <br><br>
+
+        <button id="startBtn"
+        onclick="startGame()"
+        disabled
+        style="opacity:.5;cursor:not-allowed;">
+
+            ⏳ Loading your progress...
+
+        </button>
+
+    </div>
+
+</div>
+
+<!-- HOME -->
+
+<div class="top-left">
+
+    <a href="Home.html">🏠</a>
+
+</div>
+
+<!-- TIMER -->
+
+<div class="timer" id="timer">
+
+    ⏱ 0s
+</div>
+
+<!-- SCORE -->
+
+<div class="score" id="scoreBox">
+
+    ⭐ 0
+
+</div>
+
+<!-- BEST TIME -->
+
+<div id="bestTimeBox">
+
+🏆 Easy: -- <br>
+🏆 Medium: -- <br>
+🏆 Hard: --
+
+</div>
+
+<!-- GAME -->
+
+<div class="game">
+
+    <h2>🧩 Sudoku Pro Ultra</h2>
+
+    <p style="
+    margin-bottom:15px;
+    color:#666;
+    ">
+
+    Complete the puzzle and become a Sudoku Master!
+
+    </p>
+
+    <!-- LEVEL -->
+
+    <h3 id="levelText">
+
+        Level 1
+
+    </h3>
+
+    <!-- DIFFICULTY -->
+
+    <select
+    id="difficultySelect"
+    onchange="setDifficulty(this.value)"
+
+    style="
+    padding:10px;
+    border-radius:10px;
+    margin-bottom:15px;
+    ">
+
+        <option value="4">
+            Easy
+        </option>
+
+        <option value="6">
+            Medium
+        </option>
+
+        <option value="9">
+            Hard
+        </option>
+
+    </select>
+
+    <!-- GRID -->
+
+    <div id="grid" class="grid"></div>
+
+    <!-- NUMPAD -->
+
+    <div id="numpad" class="numpad"></div>
+
+    <!-- ACTIONS -->
+
+    <div style="margin-top:15px;">
+
+        <button
+        class="action-btn"
+        onclick="clearBoard()">
+
+            🧹 Clear
+
+        </button>
+
+        <button
+        class="action-btn"
+        onclick="nextLevel()">
+
+            ➡ Next
+
+        </button>
+
+        <button
+        class="action-btn"
+        onclick="resetGame()">
+
+            🔄 Reset
+
+        </button>
+
+    </div>
+
+    <!-- RESULT -->
+
+    <p id="result"></p>
+
+    <!-- SHORTCUTS -->
+
+    <div style="
+    margin-top:15px;
+    font-size:13px;
+    color:#666;
+    ">
+
+    ⌨ Keyboard:
+    1-9 = Fill |
+    Backspace = Clear |
+    Enter = Next Level
+
+    </div>
+
+</div>
+
+<!-- FIREBASE: auth guard + load/save progress + leaderboard sync -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  updateDoc,
+  setDoc,
+  increment,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+  authDomain: "gameapp-456dd.firebaseapp.com",
+  projectId: "gameapp-456dd",
+  storageBucket: "gameapp-456dd.firebasestorage.app",
+  messagingSenderId: "475896813226",
+  appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+let currentUsername = "Player";
+let sudokuReady = false; // stays false until saved level/score are confirmed loaded
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) {
+    window.location.href = "Login.html";
+    return;
+  }
+
+  try {
+    const playerRef = doc(db, "players", user.uid);
+    const snap = await getDoc(playerRef);
+
+    if (snap.exists()) {
+      const data = snap.data();
+      currentUsername = data.username || "Player";
+
+      const sudokuData = (data.games && data.games.sudoku) || { level: 0, score: 0 };
+
+      window.savedSudokuLevel = sudokuData.level > 0 ? sudokuData.level : 1;
+      window.savedSudokuScore = sudokuData.score || 0;
+    } else {
+      window.savedSudokuLevel = 1;
+      window.savedSudokuScore = 0;
+    }
+  } catch (err) {
+    console.error("Failed to load saved sudoku progress:", err);
+    window.savedSudokuLevel = 1;
+    window.savedSudokuScore = 0;
+  }
+
+  // Only now is it safe to write progress without risking an overwrite
+  currentUser = user;
+  sudokuReady = true;
+
+  // Let the game script know it's safe to use the saved values
+  window.dispatchEvent(new Event("firebaseReady"));
+});
+
+// Called by the game script whenever the level changes or points are earned.
+// { levelValue: number, addScore: number (optional) }
+window.syncSudokuProgress = async function ({ levelValue, addScore }) {
+  if (!currentUser || !sudokuReady) return; // never write before real saved data is loaded
+
+  const playerRef = doc(db, "players", currentUser.uid);
+  const updates = {};
+
+  if (levelValue !== undefined) {
+    updates["games.sudoku.level"] = levelValue;
+  }
+  if (addScore) {
+    updates["games.sudoku.score"] = increment(addScore);
+  }
+
+  if (Object.keys(updates).length === 0) return;
+
+  try {
+    await updateDoc(playerRef, updates);
+
+    // If score changed, mirror the new total onto the public leaderboard doc
+    if (addScore) {
+      const snap = await getDoc(playerRef);
+      const sudokuData = snap.exists() ? ((snap.data().games && snap.data().games.sudoku) || {}) : {};
+      const total = sudokuData.score || 0;
+      const currentLevel = sudokuData.level || 0;
+
+      await setDoc(
+        doc(db, "leaderboards", "sudoku", "scores", currentUser.uid),
+        {
+          username: currentUsername,
+          score: total,
+          level: currentLevel,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+    }
+  } catch (err) {
+    console.error("Failed to sync sudoku progress:", err);
+  }
+};
+</script>
+
+<script>
+
+let selectedCell = null;
+let size = 4;
+let score = 0;
+let board = [];
+let solution = [];
+let time = 0;
+let timer;
+
+let completedRows = new Set();
+let completedCols = new Set();
+let completedBoxes = new Set();
+
+let bestTime = {
+    easy:null,
+    medium:null,
+    hard:null
+};
+
+let level = 1;
+let puzzleSolved = false;
+
+/* ---------------------------
+   RESUME FROM FIRESTORE
+--------------------------- */
+window.addEventListener("firebaseReady", function(){
+
+    level = window.savedSudokuLevel || 1;
+    score = window.savedSudokuScore || 0;
+
+    document.getElementById("levelText").innerText =
+    "Level " + level;
+
+    document.getElementById("scoreBox").innerHTML =
+    "⭐ " + score;
+
+    const resumeMsg = document.getElementById("resumeMsg");
+
+    if(level > 1 || score > 0){
+        resumeMsg.innerText =
+        "Welcome back! Resuming from Level " + level +
+        " · ⭐ " + score;
+    }
+
+    const startBtn = document.getElementById("startBtn");
+    startBtn.disabled = false;
+    startBtn.style.opacity = "1";
+    startBtn.style.cursor = "pointer";
+    startBtn.innerHTML = "▶ Start Adventure";
+});
+
+/* ---------------------------
+   SCORING
+--------------------------- */
+function calculatePoints(n, timeTaken){
+
+    let basePoints =
+    n===4 ? 50 :
+    n===6 ? 100 :
+    200;
+
+    let timePenalty =
+    Math.min(
+        Math.floor(timeTaken/5),
+        Math.floor(basePoints*0.5)
+    );
+
+    let points =
+    basePoints - timePenalty;
+
+    let minPoints =
+    Math.floor(basePoints*0.3);
+
+    return Math.max(points, minPoints);
+}
+
+/* ---------------------------
+   NEXT LEVEL
+--------------------------- */
+function nextLevel(){
+
+    if(!puzzleSolved){
+        document.getElementById("result").innerHTML =
+        "⚠ Complete the puzzle first!";
+        return;
+    }
+
+    level++;
+
+    document.getElementById("result").innerHTML =
+    "🚀 Loading Level " + level;
+
+    setTimeout(()=>{
+        load();
+    },500);
+}
+
+/* ---------------------------
+   BOX SIZE
+--------------------------- */
+function getBoxSize(n){
+
+    if(n===6){
+        return {r:2,c:3};
+    }
+
+    let s=Math.sqrt(n);
+
+    return{
+        r:s,
+        c:s
+    };
+}
+
+/* ---------------------------
+   SAFE CHECK
+--------------------------- */
+function isSafe(grid,r,c,num,n){
+
+    for(let i=0;i<n;i++){
+
+        if(grid[r][i]===num) return false;
+
+        if(grid[i][c]===num) return false;
+    }
+
+    let box=getBoxSize(n);
+
+    let br=Math.floor(r/box.r)*box.r;
+    let bc=Math.floor(c/box.c)*box.c;
+
+    for(let i=0;i<box.r;i++){
+        for(let j=0;j<box.c;j++){
+
+            if(grid[br+i][bc+j]===num){
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/* ---------------------------
+   GENERATE BOARD
+--------------------------- */
+function generateBoard(n){
+
+    let grid=Array(n)
+    .fill()
+    .map(()=>Array(n).fill(0));
+
+    function fill(){
+
+        for(let r=0;r<n;r++){
+
+            for(let c=0;c<n;c++){
+
+                if(grid[r][c]===0){
+
+                    let nums=[...Array(n).keys()]
+                    .map(x=>x+1);
+
+                    nums.sort(()=>Math.random()-0.5);
+
+                    for(let num of nums){
+
+                        if(isSafe(grid,r,c,num,n)){
+
+                            grid[r][c]=num;
+
+                            if(fill()) return true;
+
+                            grid[r][c]=0;
+                        }
+                    }
+
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    fill();
+
+    return grid;
+}
+
+/* ---------------------------
+   PUZZLE
+--------------------------- */
+function makePuzzle(sol){
+
+    let puzzle=sol.map(r=>r.slice());
+
+    let remove=
+    size===4 ? 6 :
+    size===6 ? 12 :
+    30;
+
+    while(remove>0){
+
+        let r=Math.floor(Math.random()*size);
+        let c=Math.floor(Math.random()*size);
+
+        if(puzzle[r][c]!==0){
+
+            puzzle[r][c]=0;
+            remove--;
+        }
+    }
+
+    return puzzle;
+}
+
+/* ---------------------------
+   DRAW
+--------------------------- */
+function draw(){
+
+    let grid=document.getElementById("grid");
+
+    grid.innerHTML="";
+
+    grid.style.gridTemplateColumns=
+    `repeat(${size},50px)`;
+
+    let box=getBoxSize(size);
+
+    for(let r=0;r<size;r++){
+
+        for(let c=0;c<size;c++){
+
+            let inp=document.createElement("input");
+
+            inp.maxLength=1;
+            inp.readOnly=true;
+
+            if(board[r][c]!==0){
+
+                inp.value=board[r][c];
+
+                inp.disabled=true;
+
+                inp.classList.add("fixed");
+            }
+
+            inp.dataset.row=r;
+            inp.dataset.col=c;
+
+            inp.onclick=()=>selectCell(inp);
+
+            if(c%box.c===0)
+                inp.classList.add("box-left");
+
+            if(r%box.r===0)
+                inp.classList.add("box-top");
+
+            grid.appendChild(inp);
+        }
+    }
+}
+
+/* ---------------------------
+   SELECT CELL
+--------------------------- */
+function selectCell(cell){
+
+    document
+    .querySelectorAll("#grid input")
+    .forEach(x=>{
+
+        x.classList.remove(
+        "selected",
+        "highlight");
+    });
+
+    selectedCell=cell;
+
+    cell.classList.add("selected");
+
+    let row=parseInt(cell.dataset.row);
+    let col=parseInt(cell.dataset.col);
+
+    let inputs=
+    document.querySelectorAll("#grid input");
+
+    inputs.forEach(inp=>{
+
+        if(
+        parseInt(inp.dataset.row)===row ||
+        parseInt(inp.dataset.col)===col
+        ){
+            inp.classList.add("highlight");
+        }
+    });
+}
+/* ---------------------------
+   NUMPAD
+--------------------------- */
+function createNumpad(){
+
+    let pad=document.getElementById("numpad");
+
+    pad.innerHTML="";
+
+    for(let i=1;i<=size;i++){
+
+        let btn=document.createElement("button");
+
+        btn.innerText=i;
+
+        btn.onclick=()=>fillNumber(i);
+
+        pad.appendChild(btn);
+    }
+}
+
+/* ---------------------------
+   FILL NUMBER
+--------------------------- */
+function fillNumber(num){
+
+    if(!selectedCell) return;
+
+    if(selectedCell.disabled) return;
+
+    selectedCell.value=num;
+
+    validateBoard();
+
+    updateUsedNumbers();
+
+    checkCompletion();
+
+    autoCheckWin();
+}
+
+document.addEventListener("keydown",function(e){
+
+    /* ENTER = NEXT LEVEL */
+    if(e.key==="Enter"){
+
+        if(puzzleSolved){
+
+            nextLevel();
+        }
+
+        return;
+    }
+
+    if(!selectedCell) return;
+
+    if(selectedCell.disabled) return;
+
+    /* NUMBER INPUT */
+    if(
+        e.key>="1" &&
+        e.key<=String(size)
+    ){
+
+        selectedCell.value=e.key;
+
+        validateBoard();
+
+        updateUsedNumbers();
+
+        checkCompletion();
+
+        autoCheckWin();
+    }
+
+    /* DELETE */
+    if(
+        e.key==="Backspace" ||
+        e.key==="Delete"
+    ){
+
+        selectedCell.value="";
+
+        validateBoard();
+
+        updateUsedNumbers();
+    }
+
+    moveSelection(e.key);
+});
+
+function moveSelection(key){
+
+    if(!selectedCell) return;
+
+    let row=
+    parseInt(selectedCell.dataset.row);
+
+    let col=
+    parseInt(selectedCell.dataset.col);
+
+    if(key==="ArrowUp") row--;
+
+    if(key==="ArrowDown") row++;
+
+    if(key==="ArrowLeft") col--;
+
+    if(key==="ArrowRight") col++;
+
+    if(row<0 || row>=size) return;
+
+    if(col<0 || col>=size) return;
+
+    let target=document.querySelector(
+    `[data-row="${row}"][data-col="${col}"]`
+    );
+
+    if(target){
+
+        selectCell(target);
+    }
+}
+
+function validateBoard(){
+
+    let inputs=
+    document.querySelectorAll("#grid input");
+
+    inputs.forEach(cell=>{
+
+        cell.classList.remove("error");
+    });
+
+    let box=getBoxSize(size);
+
+    /* ROWS */
+    for(let r=0;r<size;r++){
+
+        let seen={};
+
+        for(let c=0;c<size;c++){
+
+            let idx=r*size+c;
+
+            let val=inputs[idx].value;
+
+            if(!val) continue;
+
+            if(seen[val]!==undefined){
+
+                inputs[idx]
+                .classList.add("error");
+
+                inputs[seen[val]]
+                .classList.add("error");
+            }
+            else{
+
+                seen[val]=idx;
+            }
+        }
+    }
+
+    /* COLS */
+    for(let c=0;c<size;c++){
+
+        let seen={};
+
+        for(let r=0;r<size;r++){
+
+            let idx=r*size+c;
+
+            let val=inputs[idx].value;
+
+            if(!val) continue;
+
+            if(seen[val]!==undefined){
+
+                inputs[idx]
+                .classList.add("error");
+
+                inputs[seen[val]]
+                .classList.add("error");
+            }
+            else{
+
+                seen[val]=idx;
+            }
+        }
+    }
+
+    /* BOXES */
+    for(
+        let br=0;
+        br<size;
+        br+=box.r
+    ){
+
+        for(
+            let bc=0;
+            bc<size;
+            bc+=box.c
+        ){
+
+            let seen={};
+
+            for(let r=0;r<box.r;r++){
+
+                for(let c=0;c<box.c;c++){
+
+                    let idx=
+                    (br+r)*size+
+                    (bc+c);
+
+                    let val=
+                    inputs[idx].value;
+
+                    if(!val) continue;
+
+                    if(seen[val]!==undefined){
+
+                        inputs[idx]
+                        .classList.add("error");
+
+                        inputs[seen[val]]
+                        .classList.add("error");
+                    }
+                    else{
+
+                        seen[val]=idx;
+                    }
+                }
+            }
+        }
+    }
+}
+
+function updateUsedNumbers(){
+
+    let count={};
+
+    document
+    .querySelectorAll("#grid input")
+    .forEach(inp=>{
+
+        if(inp.value){
+
+            count[inp.value]=
+            (count[inp.value]||0)+1;
+        }
+    });
+
+    document
+    .querySelectorAll("#numpad button")
+    .forEach(btn=>{
+
+        let num=btn.innerText;
+
+        if(count[num]>=size){
+
+            btn.disabled=true;
+            btn.classList.add("used");
+        }
+        else{
+
+            btn.disabled=false;
+            btn.classList.remove("used");
+        }
+    });
+}
+
+function autoCheckWin(){
+
+    if(puzzleSolved) return;
+
+    let inputs=
+    document.querySelectorAll("#grid input");
+
+    let index=0;
+
+    for(let r=0;r<size;r++){
+
+        for(let c=0;c<size;c++){
+
+            if(
+            parseInt(inputs[index].value)
+            !==
+            solution[r][c]
+            ){
+                return;
+            }
+
+            index++;
+        }
+    }
+
+    puzzleSolved=true;
+
+    clearInterval(timer);
+
+    let pointsEarned = calculatePoints(size, time);
+
+    score += pointsEarned;
+
+    document
+    .getElementById("scoreBox")
+    .innerHTML=
+    "⭐ "+score;
+
+    document
+    .getElementById("result")
+    .innerHTML=
+    "🎉 Puzzle Solved! +" + pointsEarned + " pts<br>⌨️ Press ENTER or click Next ➜";
+
+    document
+    .getElementById("result")
+    .style.color="green";
+
+    saveBestTime();
+
+    if(window.syncSudokuProgress){
+        window.syncSudokuProgress({
+            levelValue: level,
+            addScore: pointsEarned
+        });
+    }
+}
+
+function startTimer(){
+
+    clearInterval(timer);
+
+    time = 0;
+
+    document.getElementById("timer").innerHTML =
+    "⏱ 0s";
+
+    timer = setInterval(()=>{
+
+        time++;
+
+        let min=Math.floor(time/60);
+        let sec=time%60;
+
+        let txt=
+        min>0 ?
+        min+"m "+sec+"s"
+        :
+        sec+"s";
+
+        document.getElementById("timer")
+        .innerHTML="⏱ "+txt;
+
+    },1000);
+}
+
+function formatTime(t){
+
+    let min=Math.floor(t/60);
+    let sec=t%60;
+
+    if(min>0){
+        return min+"m "+sec+"s";
+    }
+
+    return sec+"s";
+}
+
+function saveBestTime(){
+
+    let mode =
+    size===4 ? "easy" :
+    size===6 ? "medium" :
+    "hard";
+
+    if(
+        !bestTime[mode] ||
+        time < bestTime[mode]
+    ){
+        bestTime[mode]=time;
+    }
+
+    localStorage.setItem(
+        "sudokuBestTimes",
+        JSON.stringify(bestTime)
+    );
+
+    updateBestTimeUI();
+}
+
+function loadBestTimes(){
+
+    let data=
+    localStorage.getItem(
+        "sudokuBestTimes"
+    );
+
+    if(data){
+
+        bestTime=
+        JSON.parse(data);
+    }
+
+    updateBestTimeUI();
+}
+
+function updateBestTimeUI(){
+
+    document.getElementById("bestTimeBox")
+    .innerHTML =
+
+    "🏆 Easy: " +
+    (bestTime.easy ?
+    formatTime(bestTime.easy)
+    : "--")
+
+    +
+
+    " | Medium: " +
+
+    (bestTime.medium ?
+    formatTime(bestTime.medium)
+    : "--")
+
+    +
+
+    " | Hard: " +
+
+    (bestTime.hard ?
+    formatTime(bestTime.hard)
+    : "--");
+}
+
+function checkCompletion(){
+
+    let cells=
+    document.querySelectorAll(
+    "#grid input"
+    );
+
+    cells.forEach(cell=>{
+
+        if(
+        cell.value &&
+        !cell.classList.contains("error")
+        ){
+            cell.classList.add(
+            "wave"
+            );
+
+            setTimeout(()=>{
+
+                cell.classList.remove(
+                "wave"
+                );
+
+            },300);
+        }
+    });
+}
+
+function clearBoard(){
+
+    document
+    .querySelectorAll(
+    "#grid input"
+    )
+    .forEach(cell=>{
+
+        if(!cell.disabled){
+
+            cell.value="";
+
+            cell.classList.remove(
+            "error"
+            );
+        }
+    });
+
+    updateUsedNumbers();
+
+    document.getElementById(
+    "result"
+    ).innerHTML="";
+}
+
+function resetGame(){
+
+    puzzleSolved=false;
+
+    level=1;
+
+    document.getElementById(
+    "result"
+    ).innerHTML="";
+
+    load(); // load() already syncs the new level to Firestore
+}
+
+function load(){
+
+    puzzleSolved=false;
+
+    selectedCell=null;
+
+    document.getElementById(
+    "result"
+    ).innerHTML="";
+
+    document.getElementById(
+    "result"
+    ).style.color="#333";
+
+    document.getElementById("levelText").innerText =
+    "Level " + level;
+
+    solution=
+    generateBoard(size);
+
+    board=
+    makePuzzle(solution);
+
+    draw();
+
+    createNumpad();
+
+    startTimer();
+
+    if(window.syncSudokuProgress){
+        window.syncSudokuProgress({
+            levelValue: level
+        });
+    }
+}
+
+function setDifficulty(value){
+
+    size=parseInt(value);
+
+    load();
+}
+function chooseLevel(selectedSize, btn){
+
+    size = selectedSize;
+
+    document.getElementById("difficultySelect").value = selectedSize;
+
+    document
+    .querySelectorAll(".popupBox button")
+    .forEach(b => b.classList.remove("selectedLevel"));
+
+    btn.classList.add("selectedLevel");
+}
+function startGame(){
+
+    document.getElementById("levelPopup").style.display = "none";
+
+    load();
+}
+loadBestTimes();
+
+console.log(
+"Sudoku Pro Loaded Successfully ✅"
+);
+</script>
+</body>
+</html>

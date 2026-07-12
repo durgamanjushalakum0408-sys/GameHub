@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>G@5-Math Game</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family: Arial, "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    overflow:hidden;
+
+    background:linear-gradient(-45deg,#e0c3fc,#8ec5fc,#a18cd1,#84fab0);
+    background-size:400% 400%;
+    animation:bgMove 10s ease infinite;
+}
+
+@keyframes bgMove{
+    0%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+    100%{background-position:0% 50%;}
+}
+
+/* floating bubbles */
+.circle{
+    position:absolute;
+    border-radius:50%;
+    background:rgba(255,255,255,0.2);
+    animation:float 15s linear infinite;
+}
+
+.circle:nth-child(1){width:80px;height:80px;left:10%;}
+.circle:nth-child(2){width:120px;height:120px;left:80%;}
+.circle:nth-child(3){width:60px;height:60px;left:50%;}
+
+@keyframes float{
+    from{transform:translateY(100vh);}
+    to{transform:translateY(-120px);}
+}
+
+/* HOME */
+.top-left{
+    position:absolute;
+    top:15px;
+    left:15px;
+    font-size:22px;
+}
+
+/* SCORE */
+.score-box{
+    position:absolute;
+    top:15px;
+    right:15px;
+
+    background:rgba(255,255,255,0.9);
+    padding:8px 12px;
+    border-radius:12px;
+
+    font-weight:bold;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1);
+}
+
+/* HINT */
+.hint-btn{
+    position:absolute;
+    top:60px;
+    right:15px;
+}
+
+.hint-btn button{
+    background:linear-gradient(135deg,#ff9800,#ff5722);
+    border:none;
+    padding:8px 12px;
+    border-radius:10px;
+    color:white;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+/* MAIN BOX */
+.container{
+    background:rgba(255,255,255,0.92);
+    backdrop-filter:blur(10px);
+
+    padding:30px;
+    border-radius:25px;
+
+    text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,0.2);
+    width:350px;
+    max-width:95%;
+}
+
+/* TEXT */
+h1{
+    color:#6a00f4;
+}
+
+.question{
+    font-size:26px;
+    margin:20px 0;
+    font-weight:bold;
+}
+
+/* INPUT */
+input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ccc;
+    outline:none;
+    font-size:16px;
+}
+
+/* BUTTONS */
+button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+
+    border:none;
+    border-radius:12px;
+
+    background:linear-gradient(135deg,#7b2cbf,#9d4edd);
+    color:white;
+    cursor:pointer;
+    font-weight:bold;
+    transition:0.3s;
+}
+
+button:hover{
+    transform:scale(1.05);
+}
+
+/* RESULT */
+#result{
+    margin-top:10px;
+    font-weight:bold;
+}
+
+#syncStatus{
+    margin-top:6px;
+    font-size:12px;
+    color:#888;
+}
+
+/* Simple loading overlay while we check auth + load progress */
+#loadingOverlay{
+    position:fixed;
+    inset:0;
+    background:rgba(255,255,255,0.95);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:18px;
+    font-weight:bold;
+    color:#6a00f4;
+    z-index:999;
+}
+</style>
+
+</head>
+
+<body>
+
+<div id="loadingOverlay">Loading your progress...</div>
+
+<div class="circle"></div>
+<div class="circle"></div>
+<div class="circle"></div>
+
+<div class="top-left">
+    <a href="Home.html">🏠</a>
+</div>
+
+<div class="score-box" id="scoreBox">
+    ⭐ Score: 0
+</div>
+
+<div class="hint-btn">
+    <button onclick="showHint()">💡 Hint</button>
+</div>
+
+<div class="container">
+
+<h1>🧮 Math Game</h1>
+
+<p id="levelText">Level 1</p>
+
+<div class="question" id="question"></div>
+
+<input type="text" id="answer" placeholder="Enter answer">
+
+<button onclick="check()">Submit</button>
+<button onclick="nextLevel()">Next ➡️</button>
+
+<p id="result"></p>
+<p id="syncStatus"></p>
+
+</div>
+
+<!-- ============ FIREBASE (v9 modular, via CDN) ============ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+    getAuth,
+    onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyBHdcMa3qZsv1kYoTt25XoBajeNiziDYWw",
+    authDomain: "gameapp-456dd.firebaseapp.com",
+    projectId: "gameapp-456dd",
+    storageBucket: "gameapp-456dd.firebasestorage.app",
+    messagingSenderId: "475896813226",
+    appId: "1:475896813226:web:f9c80feef81cdcd3d9a2d3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const GAME_KEY = "mathGame"; // matches games.<key> in the players/{uid} doc
+
+let currentUser = null;
+let currentUsername = "Player";
+let playerRef = null;
+let gameReady = false; // blocks writes until saved data is confirmed loaded
+
+onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        // not logged in -> send back to login page
+        window.location.href = "Login.html";
+        return;
+    }
+
+    currentUser = user;
+    playerRef = doc(db, "players", user.uid);
+
+    await loadProgress();
+    document.getElementById("loadingOverlay").style.display = "none";
+
+    gameReady = true;
+
+    // now safe to start the game engine (defined in the classic script below)
+    window.startGameEngine();
+});
+
+async function loadProgress() {
+    try {
+        const snap = await getDoc(playerRef);
+        if (snap.exists()) {
+            const data = snap.data();
+            currentUsername = data.username || "Player";
+            const g = (data.games && data.games[GAME_KEY]) || { level: 0, score: 0 };
+            window.__savedLevel = g.level > 0 ? g.level : 1;
+            window.__savedScore = g.score || 0;
+        } else {
+            window.__savedLevel = 1;
+            window.__savedScore = 0;
+        }
+    } catch (err) {
+        console.error("Failed to load progress:", err);
+        window.__savedLevel = 1;
+        window.__savedScore = 0;
+    }
+}
+
+// Exposed globally so the game logic (plain script below) can call it
+window.saveProgress = async function (level, score, completed) {
+    const statusEl = document.getElementById("syncStatus");
+    if (!currentUser || !gameReady) return;
+
+    try {
+        if (statusEl) statusEl.innerText = "Saving...";
+
+        await setDoc(playerRef, {
+            games: {
+                [GAME_KEY]: { level: level, score: score }
+            }
+        }, { merge: true });
+
+        // Mirror onto the public leaderboard doc for this game
+        await setDoc(
+            doc(db, "leaderboards", GAME_KEY, "scores", currentUser.uid),
+            {
+                username: currentUsername,
+                level: level,
+                score: score,
+                updatedAt: serverTimestamp()
+            },
+            { merge: true }
+        );
+
+        if (statusEl) statusEl.innerText = "Saved ✓";
+    } catch (err) {
+        console.error("Failed to save progress:", err);
+        if (statusEl) statusEl.innerText = "Save failed (offline?)";
+    }
+};
+</script>
+
+<!-- ============ GAME LOGIC ============ -->
+<script>
+
+let level = 1;
+let score = 0;
+let correctAnswer = 0;
+let isCorrect = false;
+
+/* Difficulty now actually scales with level */
+function getDifficultyForLevel(lvl){
+    // number of operands: starts at 2, grows every 6 levels, caps at 5
+    let numCount = Math.min(2 + Math.floor((lvl - 1) / 6), 5);
+
+    // which operators are unlocked at this level
+    let ops = ["+","-"];
+    if(lvl >= 5)  ops.push("*");
+    if(lvl >= 15) ops.push("/");
+
+    return { numCount, ops };
+}
+
+/* GENERATE QUESTION (FIXED + SCALES WITH LEVEL) */
+function generateQuestion(){
+
+    let { numCount, ops } = getDifficultyForLevel(level);
+
+    let nums = [];
+    for(let i=0;i<numCount;i++){
+        nums.push(Math.floor(Math.random()*9)+1);
+    }
+
+    let exp = "" + nums[0];
+
+    for(let i=1;i<numCount;i++){
+
+        let op = ops[Math.floor(Math.random()*ops.length)];
+
+        if(op === "/"){
+            nums[i] = Math.floor(Math.random()*3)+1; // safer division
+        }
+
+        exp += " " + op + " " + nums[i];
+    }
+
+    let result = Math.floor(eval(exp));
+
+    if(result < 0){
+        return generateQuestion();
+    }
+
+    correctAnswer = result;
+
+    document.getElementById("question").innerText = exp + " = ?";
+    document.getElementById("levelText").innerText = "Level " + level;
+
+    document.getElementById("answer").value = "";
+    document.getElementById("result").innerText = "";
+
+    isCorrect = false;
+}
+
+/* CHECK */
+function check(){
+
+    let user = document.getElementById("answer").value.trim();
+
+    if(Number(user) === correctAnswer){
+
+        if(!isCorrect){
+            score++;
+        }
+
+        isCorrect = true;
+
+        document.getElementById("result").innerText = "🎉 Correct!";
+        document.getElementById("result").style.color = "green";
+
+        document.getElementById("scoreBox").innerText = "⭐ Score: " + score;
+
+        // save right after a correct answer (level hasn't advanced yet, so still "here")
+        if (window.saveProgress) window.saveProgress(level, score, false);
+
+    } else {
+        document.getElementById("result").innerText = "❌ Try again!";
+        document.getElementById("result").style.color = "red";
+    }
+}
+
+/* NEXT */
+function nextLevel(){
+
+    if(!isCorrect){
+        document.getElementById("result").innerText =
+        "🔒 Solve first!";
+        return;
+    }
+
+    level++;
+
+    if(level > 30){
+        document.getElementById("question").innerText = "";
+        document.getElementById("result").innerText =
+        "🏆 Game Completed!";
+        if (window.saveProgress) window.saveProgress(level - 1, score, true);
+        return;
+    }
+
+    generateQuestion();
+
+    // persist the new resume-level immediately
+    if (window.saveProgress) window.saveProgress(level, score, false);
+}
+
+/* HINT */
+function showHint(){
+    document.getElementById("result").innerText =
+    "💡 Around: " + Math.round(correctAnswer/10)*10;
+}
+
+/* ENTER KEY FIX */
+document.getElementById("answer").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){
+        if(!isCorrect){
+            check();
+        } else {
+            nextLevel();
+        }
+    }
+});
+
+/* START — called by the Firebase module once auth + saved progress are ready */
+window.startGameEngine = function(){
+    level = window.__savedLevel || 1;
+    score = window.__savedScore || 0;
+
+    document.getElementById("scoreBox").innerText = "⭐ Score: " + score;
+    generateQuestion();
+};
+
+</script>
+
+</body>
+</html>
